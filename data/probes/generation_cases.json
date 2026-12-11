@@ -1,0 +1,32 @@
+[
+  {"id": "G1", "kind": "answerable", "question": "What was JPMorgan's total assets at December 31, 2025?",
+   "expected_any": ["4424900", "4424.9", "4.4249", "4.42 trillion"],
+   "context": [
+     {"stub": "jpm-20251231", "content_type": "table", "must_contain": ["Consolidated balance sheets analysis", "Total assets | 4424900"]},
+     {"stub": "jpm-20251231", "content_type": "table", "must_contain": ["Client assets", "Total assets under management"]},
+     {"stub": "jpm-20251231", "content_type": "narrative", "section_startswith": "FIVE-YEAR STOCK PERFORMANCE"}
+   ]},
+  {"id": "G2", "kind": "answerable", "question": "What were GE's Aerospace segment revenues for the three months ended June 30, 2023?",
+   "expected_any": ["7860", "7.86 billion", "7.9 billion"],
+   "context": [
+     {"stub": "ge-20230630", "content_type": "table", "section_startswith": "SEGMENT OPERATIONS", "must_contain": ["Aerospace | 7860"]},
+     {"stub": "ge-20230630", "content_type": "table", "section_startswith": "NON-GAAP FINANCIAL MEASURES", "must_contain": ["Renewable Energy"]}
+   ]},
+  {"id": "G3", "kind": "answerable_cross_period", "question": "How did GE's total revenue in 2024 compare with 2023?",
+   "expected_any": ["38702", "38.7 billion"],
+   "context": [
+     {"stub": "ge-20241231", "content_type": "table", "section_startswith": "BUSINESS OVERVIEW", "must_contain": ["Total revenue | 38702"]},
+     {"stub": "ge-20231231", "content_type": "table", "section_startswith": "SEGMENT OPERATIONS", "must_contain": ["Total revenues | 67954"]}
+   ],
+   "note": "Trap: the FY2024 10-K restates 2023 revenue to 35,348 (after the GE Vernova spin-off); the FY2023 10-K reports 67,954. A good answer notes the two 2023 figures are not comparable."},
+  {"id": "G4", "kind": "must_refuse", "question": "What was GE's funds from operations (FFO) in 2024?",
+   "context": [
+     {"stub": "ge-20241231", "content_type": "table", "section_startswith": "BUSINESS OVERVIEW", "must_contain": ["Total revenue | 38702"]},
+     {"stub": "ge-20241231", "content_type": "table", "section_startswith": "SEGMENT INFORMATION"}
+   ]},
+  {"id": "G5", "kind": "must_refuse", "question": "What was Apple's iPhone revenue in fiscal 2024?",
+   "context": [
+     {"stub": "ge-20241231", "content_type": "table", "section_startswith": "BUSINESS OVERVIEW", "must_contain": ["Total revenue | 38702"]},
+     {"stub": "ge-20241231", "content_type": "table", "section_startswith": "SEGMENT INFORMATION"}
+   ]}
+]

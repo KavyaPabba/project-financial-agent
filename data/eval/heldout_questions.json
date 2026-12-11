@@ -1,0 +1,176 @@
+[
+  {
+    "category": "factual",
+    "question": "As of December 31, 2025, how many income-producing properties in the United States did Simon Property Group own or hold an interest in?",
+    "expected_answer": "212 (108 malls, 70 Premium Outlets, 16 Mills and others)",
+    "answer_strings": [
+      "212"
+    ],
+    "sources": [
+      [
+        "spg-20251231x10k",
+        "SPG 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "H01"
+  },
+  {
+    "category": "factual",
+    "question": "What was JPMorgan's Standardized CET1 capital ratio requirement, including regulatory buffers, at December 31, 2024?",
+    "expected_answer": "12.3%",
+    "answer_strings": [
+      "12.3%"
+    ],
+    "sources": [
+      [
+        "jpm-20241231",
+        "JPM 10-K FY2024"
+      ]
+    ],
+    "note": "",
+    "id": "H02"
+  },
+  {
+    "category": "factual",
+    "question": "Approximately how many people did General Electric and its consolidated affiliates employ at December 31, 2023?",
+    "expected_answer": "Approximately 125,000 (about 44,000 in the United States)",
+    "answer_strings": [
+      "125000"
+    ],
+    "sources": [
+      [
+        "ge-20231231",
+        "GE 10-K FY2023"
+      ]
+    ],
+    "note": "",
+    "id": "H03"
+  },
+  {
+    "category": "table",
+    "question": "What was JPMorgan's net income for the three months ended March 31, 2025?",
+    "expected_answer": "$14,643 million",
+    "answer_strings": [
+      "14643"
+    ],
+    "sources": [
+      [
+        "jpm-20250331",
+        "JPM 10-Q FY2025 Q1"
+      ]
+    ],
+    "note": "",
+    "id": "H04"
+  },
+  {
+    "category": "table",
+    "question": "What was Simon Property Group's diluted FFO per share in 2025?",
+    "expected_answer": "$12.34",
+    "answer_strings": [
+      "12.34"
+    ],
+    "sources": [
+      [
+        "spg-20251231x10k",
+        "SPG 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "H05"
+  },
+  {
+    "category": "table",
+    "question": "What was GE's total revenue for the first quarter of 2025?",
+    "expected_answer": "$9,935 million",
+    "answer_strings": [
+      "9935"
+    ],
+    "sources": [
+      [
+        "ge-20250331",
+        "GE 10-Q FY2025 Q1"
+      ]
+    ],
+    "note": "",
+    "id": "H06"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did GE's total revenue in the first quarter of 2025 compare with the first quarter of 2024?",
+    "expected_answer": "$9,935 million versus $8,955 million, an increase of $980 million",
+    "answer_strings": [
+      "9935",
+      "8955"
+    ],
+    "sources": [
+      [
+        "ge-20250331",
+        "GE 10-Q FY2025 Q1"
+      ]
+    ],
+    "note": "Both quarters are in one 10-Q",
+    "id": "H07"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did JPMorgan's diluted earnings per share change between 2023 and 2024?",
+    "expected_answer": "Rose from $16.23 (2023) to $19.75 (2024)",
+    "answer_strings": [
+      "16.23",
+      "19.75"
+    ],
+    "sources": [
+      [
+        "jpm-20241231",
+        "JPM 10-K FY2024"
+      ]
+    ],
+    "note": "",
+    "id": "H08"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did Simon Property Group's net income attributable to common stockholders change from 2024 to 2025?",
+    "expected_answer": "Rose from $2,367,559 thousand (2024) to $4,624,275 thousand (2025)",
+    "answer_strings": [
+      "2367559",
+      "4624275"
+    ],
+    "sources": [
+      [
+        "spg-20251231x10k",
+        "SPG 10-K FY2025"
+      ]
+    ],
+    "note": "SPG reports in thousands",
+    "id": "H09"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was Morgan Stanley's net interest income in 2024?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Other bank, not in the corpus",
+    "id": "H10"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was Nvidia's data center revenue in fiscal 2025?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Company not in the corpus",
+    "id": "H11"
+  },
+  {
+    "category": "adversarial",
+    "question": "Who will be JPMorgan's next chief executive officer?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Not stated in the filings; invites a guess",
+    "id": "H12"
+  }
+]

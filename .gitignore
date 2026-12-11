@@ -1,0 +1,28 @@
+# macOS and Office lock files
+.DS_Store
+~$*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Vector store data and backups (rebuilt with scripts/embed_corpus.py)
+qdrant_storage/
+qdrant_storage_backup*/
+
+# Raw filings and generated corpus files are large and can be rebuilt with the scripts
+data/*.htm
+data/parsed/
+data/chunks/
+data/chunks_backup*/
+
+# Local run logs
+data/runs/
+
+# Secrets, if any are ever added
+.env
+*.key
+
+# Draft question-review notes from development
+data/eval/test_questions_review.md

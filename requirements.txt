@@ -1,0 +1,7 @@
+beautifulsoup4
+lxml
+pandas
+transformers
+sentence-transformers
+qdrant-client
+openpyxl

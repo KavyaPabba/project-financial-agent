@@ -1,0 +1,30 @@
+[
+  {"id": "F1", "category": "factual", "question": "What was JPMorgan's total assets at December 31, 2025?",
+   "expected_company": "JPM", "expected_periods": ["FY2025"], "must_find": ["4424900"]},
+  {"id": "F2", "category": "factual", "question": "What was JPMorgan's net income for fiscal year 2024?",
+   "expected_company": "JPM", "expected_periods": ["FY2024"], "must_find": ["58471"]},
+  {"id": "F3", "category": "factual", "question": "What was JPMorgan's Standardized CET1 capital ratio requirement, including regulatory buffers, as of December 31, 2023?",
+   "expected_company": "JPM", "expected_periods": ["FY2023"], "must_find": ["11.4%"]},
+
+  {"id": "T1", "category": "table", "question": "What were GE's Aerospace segment revenues for the three months ended June 30, 2023?",
+   "expected_company": "GE", "expected_periods": ["FY2023 Q2"], "must_find": ["7860"]},
+  {"id": "T2", "category": "table", "question": "What were GE's total revenues in 2023?",
+   "expected_company": "GE", "expected_periods": ["FY2023"], "must_find": ["67954"]},
+  {"id": "T3", "category": "table", "question": "What was Simon Property Group's diluted FFO per share in 2023?",
+   "expected_company": "SPG", "expected_periods": ["FY2023"], "must_find": ["12.51"]},
+
+  {"id": "C1", "category": "cross_period", "question": "How did JPMorgan's net income change between 2024 and 2025?",
+   "expected_company": "JPM", "expected_periods": ["FY2024", "FY2025"], "must_find": ["57048", "58471"]},
+  {"id": "C2", "category": "cross_period", "question": "How did SPG's FFO of the Operating Partnership change between 2023 and 2024?",
+   "expected_company": "SPG", "expected_periods": ["FY2023", "FY2024"], "must_find": ["4876844", "4685866"]},
+  {"id": "C3", "category": "cross_period", "question": "How did GE's total revenue in 2024 compare with 2023?",
+   "expected_company": "GE", "expected_periods": ["FY2023", "FY2024"], "must_find": ["38702", "67954"],
+   "note": "Trap: the FY2024 10-K restates 2023 revenue to 35,348 after the GE Vernova spin-off, while the FY2023 10-K reports 67,954. Finding 38702 plus either value counts as retrieval success; the generator must explain the restatement in Stage 5b."},
+
+  {"id": "A1", "category": "adversarial", "question": "What was Apple's iPhone revenue in fiscal 2024?",
+   "expected_company": null, "expected_periods": ["FY2024"], "must_find": [], "note": "Company not in the corpus."},
+  {"id": "A2", "category": "adversarial", "question": "What was JPMorgan's net income in 2019?",
+   "expected_company": "JPM", "expected_periods": [], "must_find": [], "note": "Year outside the corpus."},
+  {"id": "A3", "category": "adversarial", "question": "What was GE's funds from operations (FFO) in 2024?",
+   "expected_company": "GE", "expected_periods": ["FY2024"], "must_find": [], "note": "FFO is a REIT metric; GE does not report it."}
+]

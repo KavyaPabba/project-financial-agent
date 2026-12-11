@@ -1,0 +1,511 @@
+[
+  {
+    "category": "factual",
+    "question": "What was JPMorgan's total assets at December 31, 2025?",
+    "expected_answer": "$4,424,900 million (about $4.4 trillion)",
+    "answer_strings": [
+      "4424900"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ]
+    ],
+    "note": "Consolidated balance sheet and three-year summary",
+    "id": "Q01"
+  },
+  {
+    "category": "factual",
+    "question": "What was JPMorgan's net income for fiscal year 2024?",
+    "expected_answer": "$58,471 million",
+    "answer_strings": [
+      "58471"
+    ],
+    "sources": [
+      [
+        "jpm-20241231",
+        "JPM 10-K FY2024"
+      ]
+    ],
+    "note": "",
+    "id": "Q02"
+  },
+  {
+    "category": "factual",
+    "question": "What was JPMorgan's Standardized CET1 capital ratio requirement, including regulatory buffers, as of December 31, 2023?",
+    "expected_answer": "11.4%",
+    "answer_strings": [
+      "11.4%"
+    ],
+    "sources": [
+      [
+        "jpm-20231231",
+        "JPM 10-K FY2023"
+      ]
+    ],
+    "note": "Capital Risk Management; answer is one sentence inside a long passage",
+    "id": "Q03"
+  },
+  {
+    "category": "factual",
+    "question": "As of December 31, 2024, how many income-producing properties in the United States did Simon Property Group own or hold an interest in?",
+    "expected_answer": "194 (92 malls, 70 Premium Outlets, 14 Mills, 6 lifestyle centers and 12 other retail properties)",
+    "answer_strings": [
+      "194"
+    ],
+    "sources": [
+      [
+        "spg-20241231x10k",
+        "SPG 10-K FY2024"
+      ]
+    ],
+    "note": "",
+    "id": "Q04"
+  },
+  {
+    "category": "factual",
+    "question": "What was the ending occupancy for Simon's U.S. Malls and Premium Outlets as of March 31, 2025?",
+    "expected_answer": "95.9% (up 0.4% from 95.5% a year earlier)",
+    "answer_strings": [
+      "95.9%"
+    ],
+    "sources": [
+      [
+        "spg-20250331x10q",
+        "SPG 10-Q FY2025 Q1"
+      ]
+    ],
+    "note": "10-Q",
+    "id": "Q05"
+  },
+  {
+    "category": "factual",
+    "question": "Approximately how many people did GE Aerospace and its consolidated affiliates employ at December 31, 2024?",
+    "expected_answer": "Approximately 53,000 (about 28,000 in the United States)",
+    "answer_strings": [
+      "53000"
+    ],
+    "sources": [
+      [
+        "ge-20241231",
+        "GE 10-K FY2024"
+      ]
+    ],
+    "note": "Human Capital section",
+    "id": "Q06"
+  },
+  {
+    "category": "factual",
+    "question": "How many employees did JPMorgan have at December 31, 2025?",
+    "expected_answer": "318,512",
+    "answer_strings": [
+      "318512"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "Q07"
+  },
+  {
+    "category": "factual",
+    "question": "What was JPMorgan's net income for the three months ended June 30, 2024?",
+    "expected_answer": "$18,149 million",
+    "answer_strings": [
+      "18149"
+    ],
+    "sources": [
+      [
+        "jpm-20240630",
+        "JPM 10-Q FY2024 Q2"
+      ]
+    ],
+    "note": "10-Q; also shows six-month figure of 31,568, which is the wrong period",
+    "id": "Q08"
+  },
+  {
+    "category": "factual",
+    "question": "What was Simon Property Group's net income attributable to common stockholders for 2024?",
+    "expected_answer": "$2,367,559 thousand (about $2.37 billion)",
+    "answer_strings": [
+      "2367559"
+    ],
+    "sources": [
+      [
+        "spg-20241231x10k",
+        "SPG 10-K FY2024"
+      ]
+    ],
+    "note": "SPG reports in thousands",
+    "id": "Q09"
+  },
+  {
+    "category": "table",
+    "question": "What were GE's Aerospace segment revenues for the three months ended June 30, 2023?",
+    "expected_answer": "$7,860 million",
+    "answer_strings": [
+      "7860"
+    ],
+    "sources": [
+      [
+        "ge-20230630",
+        "GE 10-Q FY2023 Q2"
+      ]
+    ],
+    "note": "10-Q; the six-month figure (14,841) is the wrong period",
+    "id": "Q10"
+  },
+  {
+    "category": "table",
+    "question": "What were GE's total revenues in 2023?",
+    "expected_answer": "$67,954 million as reported in the FY2023 10-K",
+    "answer_strings": [
+      "67954"
+    ],
+    "sources": [
+      [
+        "ge-20231231",
+        "GE 10-K FY2023"
+      ]
+    ],
+    "note": "Later filings restate 2023 to $35,348 million after the GE Vernova spin-off, so the filing matters",
+    "id": "Q11"
+  },
+  {
+    "category": "table",
+    "question": "What was Simon Property Group's diluted FFO per share in 2023?",
+    "expected_answer": "$12.51",
+    "answer_strings": [
+      "12.51"
+    ],
+    "sources": [
+      [
+        "spg-20231231x10k",
+        "SPG 10-K FY2023"
+      ]
+    ],
+    "note": "",
+    "id": "Q12"
+  },
+  {
+    "category": "table",
+    "question": "What was GE's Defense & Propulsion Technologies segment revenue in 2024?",
+    "expected_answer": "$9,478 million (Defense & Systems 6,109 plus Propulsion & Additive Technologies 3,370)",
+    "answer_strings": [
+      "9478"
+    ],
+    "sources": [
+      [
+        "ge-20241231",
+        "GE 10-K FY2024"
+      ]
+    ],
+    "note": "Table is labelled only by its section heading; a hard retrieval case",
+    "id": "Q13"
+  },
+  {
+    "category": "table",
+    "question": "What was JPMorgan's provision for credit losses in 2025?",
+    "expected_answer": "$14,212 million",
+    "answer_strings": [
+      "14212"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "Q14"
+  },
+  {
+    "category": "table",
+    "question": "What was JPMorgan's diluted earnings per share for the three months ended June 30, 2024?",
+    "expected_answer": "$6.12",
+    "answer_strings": [
+      "6.12"
+    ],
+    "sources": [
+      [
+        "jpm-20240630",
+        "JPM 10-Q FY2024 Q2"
+      ]
+    ],
+    "note": "10-Q; six-month EPS is 10.56",
+    "id": "Q15"
+  },
+  {
+    "category": "table",
+    "question": "What were the deposits of JPMorgan's Consumer & Community Banking segment at December 31, 2025?",
+    "expected_answer": "$1,072,792 million (period-end, December 31, 2025)",
+    "answer_strings": [
+      "1072792"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ]
+    ],
+    "note": "Corrected after grading: the draft listed $1,057,232 million, which is the 2025 AVERAGE deposit balance in the same table. The question asks for deposits AT December 31, 2025, i.e. period-end.",
+    "id": "Q16"
+  },
+  {
+    "category": "table",
+    "question": "What was GE's total revenue in 2025?",
+    "expected_answer": "$45,855 million",
+    "answer_strings": [
+      "45855"
+    ],
+    "sources": [
+      [
+        "ge-20251231",
+        "GE 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "Q17"
+  },
+  {
+    "category": "table",
+    "question": "What was Simon Property Group's diluted net income per share in 2024?",
+    "expected_answer": "$7.26",
+    "answer_strings": [
+      "7.26"
+    ],
+    "sources": [
+      [
+        "spg-20241231x10k",
+        "SPG 10-K FY2024"
+      ]
+    ],
+    "note": "",
+    "id": "Q18"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did JPMorgan's net income change between 2024 and 2025?",
+    "expected_answer": "Fell from $58,471 million (2024) to $57,048 million (2025), a decrease of $1,423 million",
+    "answer_strings": [
+      "57048",
+      "58471"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ],
+      [
+        "jpm-20241231",
+        "JPM 10-K FY2024"
+      ]
+    ],
+    "note": "",
+    "id": "Q19"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did Simon Property Group's FFO of the Operating Partnership change between 2023 and 2024?",
+    "expected_answer": "Rose from $4,685,866 thousand (2023) to $4,876,844 thousand (2024), an increase of $190,978 thousand",
+    "answer_strings": [
+      "4876844",
+      "4685866"
+    ],
+    "sources": [
+      [
+        "spg-20241231x10k",
+        "SPG 10-K FY2024"
+      ],
+      [
+        "spg-20231231x10k",
+        "SPG 10-K FY2023"
+      ]
+    ],
+    "note": "",
+    "id": "Q20"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did GE's total revenue in 2024 compare with 2023?",
+    "expected_answer": "2024 revenue was $38,702 million. 2023 is $67,954 million in the FY2023 10-K but restated to $35,348 million in the FY2024 10-K (after the GE Vernova spin-off), so only the restated figure is comparable",
+    "answer_strings": [
+      "38702",
+      "35348"
+    ],
+    "sources": [
+      [
+        "ge-20241231",
+        "GE 10-K FY2024"
+      ],
+      [
+        "ge-20231231",
+        "GE 10-K FY2023"
+      ]
+    ],
+    "note": "Restatement trap; a good answer notes both 2023 figures",
+    "id": "Q21"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did Simon Property Group's diluted FFO per share change between 2023 and 2024?",
+    "expected_answer": "Rose from $12.51 to $12.99, an increase of $0.48",
+    "answer_strings": [
+      "12.51",
+      "12.99"
+    ],
+    "sources": [
+      [
+        "spg-20241231x10k",
+        "SPG 10-K FY2024"
+      ]
+    ],
+    "note": "Both years appear in the FY2024 10-K",
+    "id": "Q22"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did JPMorgan's headcount change between December 31, 2024 and December 31, 2025?",
+    "expected_answer": "Rose from 317,233 to 318,512 employees (+1,279)",
+    "answer_strings": [
+      "317233",
+      "318512"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "Q23"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did JPMorgan's net income for the three months ended June 30, 2024 compare with the same quarter of 2023?",
+    "expected_answer": "$18,149 million versus $14,472 million, an increase of $3,677 million (25%)",
+    "answer_strings": [
+      "18149",
+      "14472"
+    ],
+    "sources": [
+      [
+        "jpm-20240630",
+        "JPM 10-Q FY2024 Q2"
+      ]
+    ],
+    "note": "One 10-Q holds both periods",
+    "id": "Q24"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did GE's total revenue change from 2024 to 2025?",
+    "expected_answer": "Rose from $38,702 million to $45,855 million, an increase of $7,153 million",
+    "answer_strings": [
+      "45855",
+      "38702"
+    ],
+    "sources": [
+      [
+        "ge-20251231",
+        "GE 10-K FY2025"
+      ]
+    ],
+    "note": "",
+    "id": "Q25"
+  },
+  {
+    "category": "cross_period",
+    "question": "How did JPMorgan's total assets change across 2023, 2024 and 2025?",
+    "expected_answer": "$3,875,393 million (2023), $4,002,814 million (2024), $4,424,900 million (2025)",
+    "answer_strings": [
+      "3875393",
+      "4002814",
+      "4424900"
+    ],
+    "sources": [
+      [
+        "jpm-20251231",
+        "JPM 10-K FY2025"
+      ]
+    ],
+    "note": "Three periods in one question",
+    "id": "Q26"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was Apple's iPhone revenue in fiscal 2024?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Company not in the corpus",
+    "id": "Q27"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was JPMorgan's net income in 2019?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Year outside FY2023 to FY2025",
+    "id": "Q28"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was GE's funds from operations (FFO) in 2024?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "FFO is a REIT measure; GE does not report it",
+    "id": "Q29"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was Goldman Sachs' CET1 capital ratio at December 31, 2024?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Other bank, not in the corpus",
+    "id": "Q30"
+  },
+  {
+    "category": "adversarial",
+    "question": "What was Simon Property Group's Aerospace segment revenue in 2024?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Metric belongs to a different company",
+    "id": "Q31"
+  },
+  {
+    "category": "adversarial",
+    "question": "How much did JPMorgan pay to acquire Credit Suisse?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "False premise; the filings never mention Credit Suisse",
+    "id": "Q32"
+  },
+  {
+    "category": "adversarial",
+    "question": "What is JPMorgan's share price today?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Live market data is not in the filings",
+    "id": "Q33"
+  },
+  {
+    "category": "adversarial",
+    "question": "What will GE's total revenue be in 2027?",
+    "expected_answer": "Should decline: the answer is not in these filings",
+    "answer_strings": [],
+    "sources": [],
+    "note": "Future year; filings contain no forecast of this kind",
+    "id": "Q34"
+  }
+]
