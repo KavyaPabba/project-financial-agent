@@ -2,9 +2,22 @@
 
 A question-answering system over real SEC filings that answers with numbered citations, declines when the filings do not contain the answer, and is evaluated honestly against hand-graded questions.
 
-**Level 1 (basic RAG) is complete.** Levels 2 to 5 add a SQL tool, an agent that routes between tools, a financial calculator and a verifier agent. See `PROJECT_BRIEF.md` for the plan.
+**Levels 1 and 2 are complete.** Level 1 is a RAG pipeline over the filings. Level 2 adds a structured database, tested query templates, a guarded SQL fallback and a router. Levels 3 to 5 add a full tool-calling agent, a financial calculator and a verifier agent. See `PROJECT_BRIEF.md` for the plan.
 
 ## What it does
+
+Level 2 routes each question; the RAG pipeline of Level 1 is one of the routes.
+
+```
+question
+  -> decline: another company, or a request to predict
+  -> template   fixed, tested queries over the SEC's structured data (arithmetic done in code)
+  -> SQL        model-written query with guardrails, shown with a warning (fallback)
+  -> split      one part from the filings, one from the database, answers joined
+  -> RAG        the Level 1 pipeline below
+```
+
+The RAG route:
 
 ```
 question
@@ -43,6 +56,17 @@ A separate held-out set of 12 questions, written before the improvement round, g
 
 The evaluation process is part of the project: every miss has a documented cause, negative results (keyword search, rank fusion, a second generator model) are reported, and the held-out set is used to check for overfitting. Details are in `TECHNICAL_DOCUMENTATION.md` and `EVALUATION.md`.
 
+## Results (Level 2)
+
+Two sets of 30 hand-graded questions across all routes, graded strictly. Run 1 is the system as built before the set was seen; run 2 is after the failures found in run 1 were fixed.
+
+| Set | Run 1 | Run 2 |
+|---|---|---|
+| Set 1: 16 template, 4 SQL, 6 RAG, 4 decline | 28 of 30 | 30 of 30 |
+| Set 2 (harder): messy wording, traps, multi-step, adversarial | 18 of 30 | 27 of 30 |
+
+The cross-period questions that Level 1 answered poorly (3 of 8) are now answered by templates, with every number computed in code and traceable to a filing. The run 2 results are tuned to the questions they were fixed on, so the run 1 scores are the fair indication for new questions. The model-written SQL fallback is correct about two times in three on fresh questions, which is why it is the last route and is always labelled. Three failures remain and are documented with their causes (a SQL ranking over a company that uses a different concept name, a split that loses context for the filings search, and a false premise that the generator accepts).
+
 ## Stack
 
 | Part | Choice |
@@ -52,16 +76,19 @@ The evaluation process is part of the project: every miss has a documented cause
 | Vector database | Qdrant (Docker) |
 | Reranker | BAAI/bge-reranker-base |
 | Generator | Mistral 7B via Ollama (a Llama 3.1 8B comparison is documented) |
+| Structured data | SEC XBRL company facts in SQLite |
+| SQL fallback and router backup | Llama 3.1 8B via Ollama |
 
 Everything runs locally.
 
 ## Setup
 
-Requirements: Python 3.10 or later, Docker, and [Ollama](https://ollama.com) with the `mistral` model.
+Requirements: Python 3.10 or later, Docker, and [Ollama](https://ollama.com) with the `mistral` and `llama3.1:8b` models.
 
 ```
 pip install -r requirements.txt
 ollama pull mistral
+ollama pull llama3.1:8b
 docker compose up -d                # starts Qdrant
 ```
 
@@ -76,7 +103,22 @@ python3 scripts/run_chunk_corpus.py
 python3 scripts/embed_corpus.py --reembed ALL
 ```
 
-Ask a question:
+Build the structured database (Level 2):
+
+```
+python3 scripts/download_xbrl.py       # needs SEC_USER_AGENT, see above
+python3 scripts/build_xbrl_db.py
+python3 scripts/check_xbrl_db.py       # 17 checks against known filing figures
+```
+
+Ask a question through the router (Level 2):
+
+```
+python3 scripts/router.py "How did GE's total revenue change from 2024 to 2025?"
+python3 scripts/router.py --route-only "..."     # show only the routing decision
+```
+
+Ask a question through the RAG pipeline only (Level 1):
 
 ```
 python3 scripts/ask.py "What was JPMorgan's total assets at December 31, 2025?"
@@ -95,22 +137,34 @@ python3 scripts/run_eval.py --phase generate --questions data/eval/test_question
 python3 scripts/make_grading_sheet.py data/eval/results_x.jsonl data/eval/grading_x.xlsx
 ```
 
+## Tests
+
+The Level 2 tests need neither Docker nor a language model:
+
+```
+python3 scripts/test_structured_tools.py
+python3 scripts/test_sql_guardrails.py
+python3 scripts/test_router.py
+```
+
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `scripts/` | Parsing, chunking, embedding, retrieval, generation, pipeline and evaluation code |
+| `scripts/` | Parsing, chunking, embedding, retrieval, generation, structured data, SQL, router, pipeline, evaluation and test code |
 | `data/filing_manifest.csv` | The 36 filings in scope (CIK, form, period, accession number) |
 | `data/eval/` | Question sets, saved results and grading sheets |
 | `data/probes/` | Retrieval and generation test cases from development |
 | `docker-compose.yml` | Qdrant service |
 | `TECHNICAL_DOCUMENTATION.md` | Full design, process and results |
-| `EVALUATION.md` | First evaluation write-up |
+| `EVALUATION.md` | First (Level 1) evaluation write-up |
 | `PROJECT_BRIEF.md` | Plan and decisions |
 
 ## Limitations
 
-Cross-period questions are the weak spot. The model often states both figures but not the change, or computes the change itself and gets it wrong. A few answerable questions are still not retrieved, such as a firm-wide total across three years. The test sets are small (34 and 12 questions), so all rates are indicative. Each answer takes about two minutes with a local model on a CPU-based setup.
+Level 1: Cross-period questions are the weak spot. The model often states both figures but not the change, or computes the change itself and gets it wrong. A few answerable questions are still not retrieved, such as a firm-wide total across three years. The test sets are small (34 and 12 questions), so all rates are indicative. Each RAG answer takes about two minutes with a local model on a CPU-based setup.
+
+Level 2: the structured data holds consolidated standard concepts only (no segments, FFO, headcount or occupancy), the metric dictionary has 15 metrics, the router is rule-based and can misroute unusual wording or companies outside its blocklist, and the SQL fallback is unverified. Both Level 2 question sets are small (30 questions each). Details are in `TECHNICAL_DOCUMENTATION.md`, sections 23 and 24.
 
 ## Data source
 

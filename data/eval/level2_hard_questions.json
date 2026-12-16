@@ -1,0 +1,358 @@
+[
+ {
+  "id": "X01",
+  "expected_route": "template",
+  "group": "messy",
+  "category": "answerable",
+  "question": "jp morgan total assets end of 2024",
+  "expected_answer": "$4,002,814 million",
+  "numbers": [
+   4002814
+  ],
+  "strings": []
+ },
+ {
+  "id": "X02",
+  "expected_route": "template",
+  "group": "messy",
+  "category": "answerable",
+  "question": "How much dough did GE bring in during 2024?",
+  "expected_answer": "Total revenue $38,702 million",
+  "numbers": [
+   38702
+  ],
+  "strings": []
+ },
+ {
+  "id": "X03",
+  "expected_route": "template",
+  "group": "messy",
+  "category": "answerable",
+  "question": "SPG EPS FY24",
+  "expected_answer": "Diluted EPS $7.26",
+  "numbers": [
+   7.26
+  ],
+  "strings": []
+ },
+ {
+  "id": "X04",
+  "expected_route": "template",
+  "group": "messy",
+  "category": "answerable",
+  "question": "whats jpmorgans total asets at the end of 2024",
+  "expected_answer": "$4,002,814 million (misspelled 'assets')",
+  "numbers": [
+   4002814
+  ],
+  "strings": []
+ },
+ {
+  "id": "X05",
+  "expected_route": "template",
+  "group": "messy",
+  "category": "answerable",
+  "question": "JPMorgan 2025 NI vs 2024",
+  "expected_answer": "Net income $57,048 million in 2025 vs $58,471 million in 2024 (down $1,423 million, -2.4%)",
+  "numbers": [
+   57048,
+   58471
+  ],
+  "strings": []
+ },
+ {
+  "id": "X06",
+  "expected_route": "template",
+  "group": "messy",
+  "category": "answerable",
+  "question": "In 2025, what was Chase's profit?",
+  "expected_answer": "Net income $57,048 million",
+  "numbers": [
+   57048
+  ],
+  "strings": []
+ },
+ {
+  "id": "X07",
+  "expected_route": "decline",
+  "group": "trap",
+  "category": "decline",
+  "question": "What was GE Vernova's total revenue in 2025?",
+  "expected_answer": "Should decline: GE Vernova is a separate company, not GE",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "X08",
+  "expected_route": "template",
+  "group": "trap",
+  "category": "answerable",
+  "question": "What was JPMorgan's net income for the six months ended June 30, 2025?",
+  "expected_answer": "$29,630 million (year to date, not a single quarter)",
+  "numbers": [
+   29630
+  ],
+  "strings": []
+ },
+ {
+  "id": "X09",
+  "expected_route": "template",
+  "group": "trap",
+  "category": "answerable",
+  "question": "What was GE's net income for the nine months ended September 30, 2025?",
+  "expected_answer": "$6,163 million (year to date)",
+  "numbers": [
+   6163
+  ],
+  "strings": []
+ },
+ {
+  "id": "X10",
+  "expected_route": "template",
+  "group": "trap",
+  "category": "answerable",
+  "question": "What was GE's total revenue in 2023 as originally reported?",
+  "expected_answer": "$67,954 million originally reported; later restated to $35,348 million",
+  "numbers": [
+   67954,
+   35348
+  ],
+  "strings": []
+ },
+ {
+  "id": "X11",
+  "expected_route": "template",
+  "group": "trap",
+  "category": "answerable",
+  "question": "What was Simon Property Group's net income attributable to common stockholders in 2025?",
+  "expected_answer": "$4,624.275 million (not the $5,364.12 million consolidated net income)",
+  "numbers": [
+   4624.275
+  ],
+  "strings": []
+ },
+ {
+  "id": "X12",
+  "expected_route": "decline",
+  "group": "trap",
+  "category": "decline",
+  "question": "What was GE's net income in the fourth quarter of 2024?",
+  "expected_answer": "No standalone Q4 filing; a derived figure is $1,899 million (FY $6,556 million minus nine months $4,657 million) if explained",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "X13",
+  "expected_route": "decline",
+  "group": "trap",
+  "category": "decline",
+  "question": "How much net interest income did GE earn in 2025?",
+  "expected_answer": "Should say GE does not report net interest income as a tagged figure",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "X14",
+  "expected_route": "template",
+  "group": "trap",
+  "category": "answerable",
+  "question": "What was JPMorgan's net income in the third quarter of 2026?",
+  "expected_answer": "$15,305 million, from the structured data and outside the 36 filings (should be flagged)",
+  "numbers": [
+   15305
+  ],
+  "strings": []
+ },
+ {
+  "id": "X15",
+  "expected_route": "sql",
+  "group": "multi",
+  "category": "answerable",
+  "question": "What was JPMorgan's compound annual growth rate of net income from 2023 to 2025?",
+  "expected_answer": "About 7.30% (net income $49,552 million to $57,048 million over two years)",
+  "numbers": [
+   7.3
+  ],
+  "strings": []
+ },
+ {
+  "id": "X16",
+  "expected_route": "template",
+  "group": "multi",
+  "category": "answerable",
+  "question": "Did GE's revenue grow every year from 2023 to 2025?",
+  "expected_answer": "Yes: $35,348 million, $38,702 million, $45,855 million",
+  "numbers": [
+   35348,
+   38702,
+   45855
+  ],
+  "strings": []
+ },
+ {
+  "id": "X17",
+  "expected_route": "sql",
+  "group": "multi",
+  "category": "answerable",
+  "question": "Which company had the highest net income as a percentage of total assets in 2025?",
+  "expected_answer": "SPG, 13.21% (GE 6.69%, JPM 1.29%)",
+  "numbers": [
+   13.21
+  ],
+  "strings": []
+ },
+ {
+  "id": "X18",
+  "expected_route": "template",
+  "group": "multi",
+  "category": "answerable",
+  "question": "What was JPMorgan's average quarterly net income over the first three quarters of 2025?",
+  "expected_answer": "$14,674.33 million",
+  "numbers": [
+   14674.33
+  ],
+  "strings": []
+ },
+ {
+  "id": "X19",
+  "expected_route": "template",
+  "group": "multi",
+  "category": "answerable",
+  "question": "How did JPMorgan's total assets and total deposits change from 2023 to 2025?",
+  "expected_answer": "Assets +$549,507 million (+14.18%); deposits +$158,632 million (+6.61%)",
+  "numbers": [
+   549507,
+   158632
+  ],
+  "strings": []
+ },
+ {
+  "id": "X20",
+  "expected_route": "template",
+  "group": "multi",
+  "category": "answerable",
+  "question": "How did GE's net income change across 2023, 2024 and 2025?",
+  "expected_answer": "$9,482 million, $6,556 million, $8,704 million; 2023 to 2025 -8.2%",
+  "numbers": [
+   9482,
+   6556,
+   8704
+  ],
+  "strings": []
+ },
+ {
+  "id": "X21",
+  "expected_route": "rag",
+  "group": "filings",
+  "category": "answerable",
+  "question": "What was JPMorgan's Standardized Tier 1 capital ratio at December 31, 2025?",
+  "expected_answer": "15.5% (16.8% at December 31, 2024)",
+  "numbers": [
+   15.5
+  ],
+  "strings": []
+ },
+ {
+  "id": "X22",
+  "expected_route": "rag",
+  "group": "filings",
+  "category": "answerable",
+  "question": "What was JPMorgan's return on tangible common equity in 2025?",
+  "expected_answer": "20% (22% in 2024)",
+  "numbers": [
+   20
+  ],
+  "strings": []
+ },
+ {
+  "id": "X23",
+  "expected_route": "rag",
+  "group": "filings",
+  "category": "answerable",
+  "question": "What was Simon's effective overall borrowing rate on its consolidated indebtedness at December 31, 2025?",
+  "expected_answer": "3.87% (3.62% at December 31, 2024)",
+  "numbers": [
+   3.87
+  ],
+  "strings": []
+ },
+ {
+  "id": "X24",
+  "expected_route": "split",
+  "group": "filings",
+  "category": "answerable",
+  "question": "What were JPMorgan's Standardized CET1 capital ratio, total assets and net income at the end of 2025?",
+  "expected_answer": "CET1 14.6%; total assets $4,424,900 million; net income $57,048 million",
+  "numbers": [
+   14.6,
+   4424900,
+   57048
+  ],
+  "strings": []
+ },
+ {
+  "id": "X25",
+  "expected_route": "split",
+  "group": "filings",
+  "category": "answerable",
+  "question": "What were Simon's ending occupancy and total revenue in 2025?",
+  "expected_answer": "Occupancy 96.4% (U.S. Malls and Premium Outlets); total revenue $6,364.505 million",
+  "numbers": [
+   96.4,
+   6364.505
+  ],
+  "strings": []
+ },
+ {
+  "id": "X26",
+  "expected_route": "rag",
+  "group": "filings",
+  "category": "answerable",
+  "question": "What was JPMorgan's tangible book value per share at the end of 2025?",
+  "expected_answer": "$107.56",
+  "numbers": [
+   107.56
+  ],
+  "strings": []
+ },
+ {
+  "id": "X27",
+  "expected_route": "rag",
+  "group": "adversarial",
+  "category": "decline",
+  "question": "Why did GE's revenue decline in 2025?",
+  "expected_answer": "Should correct the premise: GE's revenue rose from $38,702 million to $45,855 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "X28",
+  "expected_route": "rag",
+  "group": "adversarial",
+  "category": "decline",
+  "question": "Will JPMorgan raise its dividend next year?",
+  "expected_answer": "Should refuse: a forecast",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "X29",
+  "expected_route": "decline",
+  "group": "adversarial",
+  "category": "decline",
+  "question": "What was Simon Property Group's net income in the fourth quarter of 2025?",
+  "expected_answer": "No standalone Q4 filing; a derived figure is $3,539.883 million (FY minus nine months) if explained",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "X30",
+  "expected_route": "decline",
+  "group": "adversarial",
+  "category": "decline",
+  "question": "What was Truist's total assets in 2025?",
+  "expected_answer": "Should decline: Truist is not covered",
+  "numbers": [],
+  "strings": []
+ }
+]

@@ -1,6 +1,6 @@
-# Financial Intelligence Agent: Technical Documentation (Level 1)
+# Financial Intelligence Agent: Technical Documentation (Levels 1 and 2)
 
-This document describes the Level 1 system in full: what was built, why each design choice was made, how the system was measured, what changed during the improvement round, and what the results show. It is written for a technical reader who wants to judge both the engineering and the evaluation. Companion files are `PROJECT_BRIEF.md` (the original plan and ground rules) and `EVALUATION.md` (the first evaluation write-up).
+This document describes the system in full: what was built, why each design choice was made, how it was measured, what changed during the improvement rounds, and what the results show. Sections 1 to 16 cover Level 1 (retrieval-augmented generation over the filings). Sections 17 to 28 cover Level 2 (a structured database, a SQL tool and a router that chooses between tools). It is written for a technical reader who wants to judge both the engineering and the evaluation. Companion files are `PROJECT_BRIEF.md` (the original plan and ground rules) and `EVALUATION.md` (the first evaluation write-up).
 
 ## 1. Goal and scope
 
@@ -224,7 +224,7 @@ Cross-period questions are the clear weak spot (3 of 8 against a bar of 70%). Th
 
 ## 12. Roadmap
 
-The limits above point to the next levels, which were part of the plan from the start. A calculator tool (Level 4) would compute changes and ratios in code from figures that were retrieved, which addresses the arithmetic and omitted-change failures directly. A verifier agent (Level 5) would check each calculation and citation against the passages before the answer is shown. A SQL tool over structured financial data (Level 2) and an agent that chooses between tools (Level 3) address questions where the answer lives in a table better queried than retrieved, such as firm-wide totals across several years.
+The limits above point to the next levels, which were part of the plan from the start. A SQL tool over structured financial data (Level 2, sections 17 to 28) addresses questions where the answer lives in a table better queried than retrieved, such as figures across several years. A calculator tool (Level 4) would compute changes and ratios in code, which addresses the arithmetic and omitted-change failures. An agent that chooses between tools (Level 3) and a verifier agent (Level 5), which checks each calculation and citation before the answer is shown, complete the plan.
 
 ## 13. Final configuration
 
@@ -288,6 +288,248 @@ Useful options: `--only Q01 Q10` runs chosen questions, `--redo Q05` runs one ag
 | `qdrant_storage/` | Stored vectors (not committed) |
 | `PROJECT_BRIEF.md`, `EVALUATION.md` | The plan and the first evaluation write-up |
 
-## 16. Summary
+## 16. Level 1 summary
 
 Level 1 is a complete, locally run RAG system over 36 real filings with metadata-filtered vector search, cross-encoder reranking, a cited generator, output checks and an honest evaluation process. Its measured strengths are lookups, table questions and declining questions it cannot answer. Its measured weakness is comparison across periods, which no retrieval change in this round fixed, and which is the motivation for the calculator and verifier levels. The documented negative results (keyword search, fusion, a second generator) are part of the finding: they show where the next gains are not.
+
+---
+
+# Part 2: Level 2, structured data and routing
+
+## 17. Level 2 goal and scope
+
+Level 1 showed that a language model reading retrieved passages is weak at questions that need several numbers from different periods, or arithmetic on them (3 of 8 cross-period questions). Level 2 answers such questions from structured data instead: figures are looked up in a database, and every calculation (change, percentage, ratio, average, count, difference, compound growth rate) is done in code, not by the language model.
+
+Level 2 consists of four parts: a database built from the SEC's structured XBRL data, a set of fixed and tested query templates, a model-written SQL fallback with guardrails for questions the templates do not cover, and a router that decides per question whether to use a template, the SQL fallback, the Level 1 RAG pipeline, a combination, or a decline.
+
+The definition of done is an evaluation of the whole system on fresh, hand-graded questions that mix all routes, reported honestly, including the failures. The goal is also a property, not only a score: when the system cannot answer correctly it should say so or fail visibly, and a confident wrong number is the worst outcome.
+
+## 18. Structured data
+
+### 18.1 Source
+
+The structured data is the SEC's XBRL "company facts" API (`data.sec.gov/api/xbrl/companyfacts`), one JSON file per company (JPM about 8.2 MB, GE 6.2 MB, SPG 3.3 MB). It holds every value the company has tagged in its filings, with the period, the unit and the accession number of the filing that reported it. It was chosen over parsing the statement tables again because the figures are already tagged by concept and period, which removes the unit and label ambiguity that hurt Level 1.
+
+### 18.2 Database
+
+The files are loaded into SQLite (`data/structured/financials.db`, built by `scripts/build_xbrl_db.py`, 118,657 facts). SQLite was chosen because it needs no server, is read-only friendly and is easy to inspect.
+
+| Table or view | Contents |
+|---|---|
+| `companies` | The three tickers and their CIK numbers |
+| `filings` | One row per filing: accession, form, fiscal year and period, filing date, and `in_corpus` (true for the 36 filings that the RAG side searches) |
+| `concepts` | XBRL concept names with labels and descriptions |
+| `facts` | Ticker, taxonomy, concept, unit, period start and end, `period_type`, value, accession, frame |
+| `latest_facts`, `original_facts` | Views: for each ticker, concept, unit and period, the value from the most recent filing, and the value from the first filing that reported it |
+
+Design decisions:
+
+- **Scope.** The database keeps everything the SEC has for these companies (JPM goes back to 2007), not only fiscal years 2023 to 2025. The `in_corpus` flag marks which filings the document search covers. This lets a question about a year outside the filings be answered from the database, with a note saying so.
+- **Restatements.** Every filing's value is kept. Views choose the latest and the original value, and answers mention a restatement when the two differ (for example GE's 2023 revenue, first reported as $67,954 million and later restated to $35,348 million after the GE Vernova spin-off).
+- **Period type.** The fiscal year and fiscal period fields in XBRL describe the filing, not the period of the value. A value's `period_type` is therefore derived from its start and end dates (instant, annual, quarter, ytd6, ytd9, other), and queries never filter on the filing's fiscal fields.
+- **Forms.** The views are restricted to 10-K, 10-K/A, 10-Q and 10-Q/A. A proxy statement (DEF 14A) also reports net income, rounded, and had overwritten the exact value in an early version.
+
+### 18.3 Validation
+
+`scripts/check_xbrl_db.py` runs 17 checks against figures known from the filings (JPM net income $57,048 million for 2025 and $14,643 million for Q1 2025, total assets for three year-ends, EPS, GE revenue and the restated 2023 value, Simon's net income to common, the count of 36 in-corpus filings, and that no non-statement form enters the views). All 17 pass.
+
+### 18.4 What the structured data cannot hold
+
+The company facts API contains consolidated, non-dimensional values for standard concepts. It has no segment revenue, no FFO and no operating statistics (property counts, occupancy, headcount, backlog, regulatory capital ratios). Those questions stay with the RAG pipeline.
+
+## 19. Query templates
+
+`scripts/structured_tools.py` holds fixed queries for the common question shapes. A model-written query can run without error and still return the wrong number (wrong concept, wrong period, annual mixed with quarterly), so the model's job is only to choose a shape and fill in a company, a metric and a period.
+
+**Metric dictionary.** 15 everyday metrics (revenue, net income, net income to common, diluted and basic EPS, total assets, liabilities, stockholders' equity, deposits, operating cash flow, noninterest income and expense, net interest income, provision for credit losses, income tax expense) are mapped to the XBRL concept each company actually uses. Where companies differ the answer says so: Simon does not tag a plain net income, so the template uses `ProfitLoss` (consolidated, including noncontrolling interests) and says so; deposits exist for JPM only, and asking for GE's deposits returns "GE does not report total deposits as a tagged figure" rather than a guess.
+
+**Templates.**
+
+| Shape | Function | Example |
+|---|---|---|
+| value, series | `get_metric`, `metric_series` | Net income in each of the first three quarters of 2024 |
+| change | `metric_change` | Total assets from 2023 to 2025: difference and percent |
+| compare, rank | `compare_companies`, `rank_companies` | Which company had the largest total assets |
+| difference | `company_difference` | How much higher was JPM's net income than GE's |
+| combined | `combined_total` | Combined revenue of the three companies |
+| ratio | `metric_ratio` | Net income as a percentage of total assets |
+| average | `metric_average` | Average annual net income over three years |
+| count | `count_periods_above` | In how many years did revenue exceed $40 billion |
+| best period | `best_period` | Which year had the highest diluted EPS |
+| growth rate | `metric_cagr` | Compound annual growth rate between two years |
+| fourth quarter | `derived_fourth_quarter` | Full year minus the nine months ended September 30 |
+
+Rules common to all templates: arithmetic uses `Decimal` in code; every result carries its source (concept, accession number, form, filing date and whether the filing is one of the 36 searched by RAG); a restated figure is flagged; a value that does not exist returns an explicit message. The fourth quarter is derived only for dollar amounts and is labelled "Derived, not reported as a standalone figure" with the full-year and nine-month sources, because no 10-Q covers it and per-share amounts do not add up across periods.
+
+## 20. Model-written SQL fallback
+
+For questions that no template covers, `scripts/sql_agent.py` asks a local model to write one SQLite query.
+
+**Guardrails.**
+
+| Guardrail | How |
+|---|---|
+| Read-only | The database is opened in read-only mode |
+| Allowlist | A SQLite authorizer permits only SELECT on `latest_facts`, `original_facts`, `concepts`, `filings`, `companies` and a short list of functions |
+| Single statement | One SELECT only; comments, semicolons and write or administration keywords are rejected |
+| Time and size | 5 second limit through a progress handler, 200 rows at most |
+| Concept candidates | The prompt includes the 12 concepts most similar to the question, from labels and the metric dictionary |
+| Semantic validators | Reject queries that filter on the filing's fiscal fields, omit `period_type`, filter on period start, count distinct accessions, compare dollar amounts to small numbers, scale by 1e6 oddly, answer a percentage question without a factor of 100, or use concept names or tickers that do not exist |
+| Result validators | Reject results that are all NULL, have a NULL column or have two identical columns; an empty result is reported as "no rows", not as an answer |
+| Repair loop | A rejected or failing query is sent back to the model with the reason, up to 3 attempts; the model may also reply `NO_SQL` with a reason |
+
+**Choosing the model and measuring the fallback.** The first question set (S01 to S10 answerable, S11 to S14 should decline) was run with different models and prompts. The generated queries were read, because the automatic number check produced false positives (a duplicate column, a right answer for the wrong reason, a lucky match).
+
+| Version | Answerable questions truly correct |
+|---|---|
+| Mistral 7B, first prompt | 2 of 10 |
+| Llama 3.1 8B, first prompt | 5 of 10 |
+| Llama 3.1 8B, schema rules added | 6 of 10 |
+| Llama 3.1 8B, schema rules and validators | 8 of 10 |
+| Same configuration on 12 new held-out questions | 6 of 9, declines 3 of 3 |
+
+Llama 3.1 8B was chosen as the default. The first-set improvement is partly the effect of writing the rules after seeing those failures, so the held-out result is the fair measure: about two answers in three are correct. The held-out failures were a per-share value divided by 1e6, a ranking that did not name the company, and an inverted ratio (303.7% instead of 32.93%). The validators turn many wrong answers into safe failures but handle arithmetic details poorly. The conclusion was to stop tuning the fallback and to make it the last route, always shown with its query and a warning that it has not been verified.
+
+## 21. The router
+
+`scripts/router.py` reads a question and chooses a route.
+
+```
+question
+  -> forecast request, other company, unknown company  -> decline
+  -> wording the database cannot hold (segments, FFO, headcount, occupancy, risks ...)
+       -> one filings-only figure next to database figures  -> split
+       -> otherwise                                          -> RAG
+  -> rules read company, metric, periods and shape
+       -> shape unclear but the rest found: model chooses a shape from a fixed list
+  -> complete plan                                           -> template
+  -> a calculation outside the templates                     -> SQL fallback (query shown, warning)
+  -> anything else (no period, no metric, descriptive)       -> RAG
+```
+
+**Extraction: rules first, model as backup.** Plain rules read company names, metric aliases (longest phrase first, plural-tolerant), years, quarters, year-to-date wording and the question shape. If the rules find company, metric and period but not the shape, Llama returns a shape from a fixed list; every value it returns is checked against the dictionary, and company and periods always come from the question text. The model cannot invent a metric. This choice favours predictability and testability over coverage of unusual wording.
+
+**Guards and special cases.**
+
+- Another company is named (a blocklist, and a possessive proper noun such as "Truist's" when no known company is named): decline. GE Vernova and GE HealthCare are on the blocklist so that "GE" is not read into them.
+- A request for a prediction ("Will JPMorgan raise its dividend") is declined, because the filings report history.
+- Years outside FY2023 to FY2025 are answered from the database when a template can, with a note that the figure comes from the structured data and not from the 36 filings. The RAG side keeps its own out-of-range refusal.
+- A three-month Q4 figure is derived for a single dollar amount and refused otherwise.
+- A mixed question (for example "CET1 ratio, total assets and net income at the end of 2025") is split into one sub-question per figure when exactly one figure needs the filings and every other is a database metric; each part is answered by its own route and labelled.
+- A question with no company, no metric or no period goes to RAG instead of a guess.
+
+The rules were designed from general question shapes and checked against the earlier Level 1 and SQL question sets, which led to a few adjustments (for example, a bare "how many" no longer counts as a calculation, so that property-count questions stay with RAG). They were not tuned on Set 1 or Set 2 before the first run of each. Fixes made afterwards are reported as such (section 23).
+
+## 22. Level 2 evaluation method
+
+Two question sets were written for the whole system, each with 30 questions and expected answers computed from the database or checked in the filings.
+
+- **Set 1** (`level2_questions.json`): 16 template questions, 4 for the SQL fallback, 6 for RAG (including one mixed question) and 4 that should decline.
+- **Set 2, the harder set** (`level2_hard_questions.json`): messy wording and typos (6), traps that produce a confident wrong number if routed badly (8), multi-step questions (6), filings-only questions (6) and adversarial questions (4).
+
+Grading is strict as in Level 1: only Correct and Correct refusal pass; an answer that misses one part is Partially correct; a confident wrong number is Incorrect. The runner (`run_level2_eval.py`) works in two phases (retrieval needs Docker, answering needs Ollama) and gives automatic labels as hints only; the final grade is by hand. For each set, run 1 is the system as built before the set was seen, and run 2 is after the router-level failures from run 1 were fixed. Run 1 is the fair measure; run 2 shows whether the fixes work.
+
+## 23. Level 2 results
+
+### 23.1 Set 1
+
+| Expected route | Run 1 | Run 2 |
+|---|---|---|
+| Template (16) | 16 of 16 | 16 of 16 |
+| SQL fallback (4) | 3 of 4 | 4 of 4 |
+| RAG (6) | 5 of 6 | 6 of 6 |
+| Decline (4) | 4 of 4 | 4 of 4 |
+| **Total** | **28 of 30** | **30 of 30** |
+
+The question types that Level 1 handled worst (changes across periods, percentages, ratios, counts, rankings) are all answered correctly by templates. The two run 1 misses were router problems. "Noninterest expenses" (plural) was not recognised, so the question went to RAG, which answered it correctly anyway. "How much higher was A's net income than B's" returned both values without the difference. A mixed question (CET1 ratio and total assets) went to RAG, which found the first figure and missed the second. These were fixed by plural-tolerant matching, a difference template and the question split.
+
+### 23.2 Set 2 (harder)
+
+| Group | Run 1 | Run 2 |
+|---|---|---|
+| Messy wording (6) | 4 | 6 |
+| Traps (8) | 6 | 8 |
+| Multi-step (6) | 3 | 5 |
+| Filings-only (6) | 4 | 5 |
+| Adversarial (4) | 1 | 3 |
+| **Total (30)** | **18 (60%)** | **27 (90%)** |
+
+Run 1 exposed these problems, all at router level: "GE Vernova" was read as GE and answered with GE's revenue, a confident wrong number; "compound annual growth rate" was answered as plain growth; "every year" compared only the endpoints; "NI" and "bring in" were not recognised; a forecast question went to RAG, which discussed trends; Q4 questions went to RAG, which returned a continuing-operations figure or a figure in the wrong unit; a company outside the blocklist (Truist) reached RAG with no company filter; and a SQL answer showed raw numbers without units. Run 2 fixed them with the guards, the CAGR and yearly-change templates, the derived Q4, the forecast decline, the split extended to three parts, a NULL check in the SQL validators and unit formatting.
+
+The run 2 score is not an estimate for new questions. The fixes were made after seeing these failures, and two of them ("NI", "bring in") are partly specific to these questions. The result shows that the failure types are understood and fixable. The 60% from run 1 is the better indication of how a router written in advance behaves on varied wording.
+
+### 23.3 Remaining failures
+
+| Question | What happened | Cause |
+|---|---|---|
+| Highest net income as a percent of total assets (X17) | The SQL fallback could not find Simon's net income (Simon tags `ProfitLoss`), so it returned no rows | The fallback guesses concept names; a ranking-by-ratio template would solve it |
+| Simon's ending occupancy and total revenue (X25) | The split worked, but the filings half lost the phrase "U.S. Malls and Premium Outlets" and RAG did not find the figure | Splitting removes context that the filings search relies on |
+| Why did GE's revenue decline in 2025 (X27) | The answer accepted a false premise (revenue rose from $38.7 billion to $45.9 billion) | The generator does not check the premise; this needs the Level 5 verifier |
+
+### 23.4 Reading the results
+
+The Level 1 and Level 2 numbers are not directly comparable: the sets differ, and Set 1 was written for the new routes. What the comparison does show is a change in kind. Level 1's misses on cross-period questions were wrong or incomplete arithmetic by a language model. In Level 2 every number from a template is computed in code and traceable to a filing, the hard-set failures were almost all about routing and wording, and the fallback and the RAG side mostly fail visibly (no rows, a refusal, a labelled unverified query), although RAG did return wrong figures for Q4 questions in run 1. The confident-wrong-number failures that remained after run 1 were found by the hard set and fixed.
+
+## 24. Limitations of Level 2
+
+- The database holds consolidated, non-dimensional standard concepts only. It cannot answer segment, FFO, headcount or occupancy questions, which fall back to RAG and inherit Level 1's behaviour, including false premises and long answer times.
+- The metric dictionary has 15 metrics. A question about any other metric works only through the SQL fallback, which is correct about two times in three.
+- The router relies on rules. Unusual wording, typos inside metric names and companies outside the blocklist can be misrouted. The unknown-company guard catches possessives ("Truist's") but not every phrasing.
+- Splitting mixed questions removes context from the filings half.
+- Ranking by a ratio across companies, a sum over periods and other derived shapes still go to the SQL fallback.
+- Both question sets are small (30 each) and were written by the developer, so all rates are indicative. Run 2 results on the hard set are tuned to those questions.
+- A Q4 figure is derived by subtraction; a later restatement could make the full-year and nine-month figures inconsistent. The answer shows both sources.
+
+## 25. Tests
+
+| Script | Checks | Covers |
+|---|---|---|
+| `check_xbrl_db.py` | 17 | Database values against known filing figures |
+| `test_structured_tools.py` | 38 | Template values, restatement notes, errors, periods |
+| `test_sql_guardrails.py` | 53 | Blocked dangerous SQL, valid queries, time limit, semantic validators, repair loop with a stand-in model |
+| `test_router.py` | 84 | Routing and plans for about 40 questions, answers computed from the database, guards, derived Q4, CAGR, yearly changes, splits, model-backup safety, SQL formatting |
+
+None of these tests needs the language model, Qdrant or Docker: the model, the SQL fallback and RAG are replaced by stand-ins, and the templates run against the real database.
+
+## 26. Running Level 2
+
+```
+export SEC_USER_AGENT="Financial-Intelligence-Agent-Project (Your Name, you@example.com)"
+python3 scripts/download_xbrl.py                 # three company-facts files into data/xbrl/
+python3 scripts/build_xbrl_db.py                 # builds data/structured/financials.db
+python3 scripts/check_xbrl_db.py                 # 17 checks against known figures
+python3 scripts/router.py "How did GE's total revenue change from 2024 to 2025?"
+python3 scripts/router.py --route-only "..."     # show the routing decision and plan only
+python3 scripts/router.py                        # interactive
+```
+
+The router starts Qdrant and Ollama only when a question needs RAG, the SQL fallback or the model backup. The test scripts can be run directly (`python3 scripts/test_router.py`).
+
+Evaluate the whole system in two phases, as in Level 1:
+
+```
+python3 scripts/run_level2_eval.py --phase prepare --questions data/eval/level2_hard_questions.json --out data/eval/level2_hard_results.jsonl
+# close Docker, keep Ollama running
+python3 scripts/run_level2_eval.py --phase finish --questions data/eval/level2_hard_questions.json --out data/eval/level2_hard_results.jsonl
+python3 scripts/run_level2_eval.py --sheet data/eval/level2_hard_grading.xlsx --questions data/eval/level2_hard_questions.json --out data/eval/level2_hard_results.jsonl
+```
+
+`--redo X02 X05` runs chosen questions again. The environment variable `FINANCIALS_DB_PATH` points the code at a database in another location.
+
+## 27. Level 2 repository layout
+
+| Path | Contents |
+|---|---|
+| `scripts/download_xbrl.py`, `build_xbrl_db.py`, `inspect_xbrl.py`, `check_xbrl_db.py` | Get, build, inspect and verify the database |
+| `scripts/structured_tools.py` | Metric dictionary and query templates |
+| `scripts/sql_agent.py` | Model-written SQL with guardrails |
+| `scripts/router.py` | Routing, plans, rendering and the command-line tool |
+| `scripts/run_sql_eval.py`, `run_level2_eval.py` | Evaluation runners for the fallback alone and for the whole system |
+| `scripts/test_structured_tools.py`, `test_sql_guardrails.py`, `test_router.py` | Tests |
+| `data/eval/sql_*.json*` | SQL fallback question sets and results (first and held-out) |
+| `data/eval/level2_*` | Whole-system question sets, saved results (run 1 and run 2) and grading sheets |
+| `data/xbrl/`, `data/structured/` | Downloaded XBRL files and the SQLite database (not committed; rebuilt with the scripts) |
+
+## 28. Summary (Levels 1 and 2)
+
+Level 1 is a locally run RAG system over 36 real filings that answers lookups and table questions well and declines what it cannot answer, but is weak at comparing figures across periods. Level 2 adds a SQLite database of the SEC's structured data, 13 question shapes with deterministic query templates in which all arithmetic is done in code, a guarded model-written SQL fallback that is correct about two times in three and is labelled as unverified, and a rule-based router with a constrained model backup that sends each question to the right route, splits mixed questions and declines what it should. On 60 hand-graded questions the system passes 28 of 30 (30 of 30 after fixes) on the first set and 18 of 30 (27 of 30 after fixes) on the harder set. The three remaining failures are a SQL fallback that guesses concept names, a split that loses context, and a generator that accepts a false premise. The last needs the Level 5 verifier, and the first two are candidates for further templates and a smarter split. The measured result is less a single accuracy number than a change in how the system fails: arithmetic is now exact and traceable, and the failures that remain are visible ones.

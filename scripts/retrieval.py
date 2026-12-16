@@ -57,8 +57,8 @@ class Hit:
     payload: dict
 
 
-# The embedding model and reranker run on the CPU on purpose. On an Apple
-# Silicon Mac the GPU shares one memory pool with Ollama (Mistral), and
+# The embedding model and reranker run on the CPU on purpose. On machines
+# where the GPU shares one memory pool with Ollama (Mistral),
 # running both on the GPU gave "Insufficient Memory" errors that silently
 # corrupted the reranking. CPU is slower but safe. Override with
 # RETRIEVAL_DEVICE=mps only if Ollama is not running.

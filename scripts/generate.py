@@ -32,7 +32,7 @@ MODEL = "mistral"
 # Context window in tokens. Memory use grows with it. 4096 is enough for the
 # Stage 5b test cases (2 to 3 chunks); raise it with e.g.
 #   OLLAMA_NUM_CTX=8192 python3 scripts/...
-# only if the Mac has the memory for it (8 chunks need about 5000).
+# only if the machine has the memory for it (8 chunks need about 5000).
 NUM_CTX = int(os.environ.get("OLLAMA_NUM_CTX", "4096"))
 REFUSAL = "I cannot find this in the provided filings."
 

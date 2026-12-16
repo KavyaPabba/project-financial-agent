@@ -17,6 +17,9 @@ data/parsed/
 data/chunks/
 data/chunks_backup*/
 
+# Downloaded XBRL company facts (rebuilt with scripts/download_xbrl.py)
+data/xbrl/
+
 # Local run logs
 data/runs/
 
@@ -26,3 +29,6 @@ data/runs/
 
 # Draft question-review notes from development
 data/eval/test_questions_review.md
+
+# Structured database built from the XBRL files (rebuilt with scripts/build_xbrl_db.py)
+data/structured/
