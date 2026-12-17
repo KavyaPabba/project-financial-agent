@@ -81,7 +81,7 @@ The agent did worse than the plain SQL fallback, so it is optional (`--agent`). 
 
 ## Chat interface
 
-A chat page runs the whole system in the browser: example questions to click, the answer, how it was answered (database lookup, filings search, premise check, refusal) and expandable sources.
+A chat page runs the whole system in the browser: example questions to click, the answer, how it was answered (database lookup, filings search, premise check, refusal) and expandable sources. A filings question that names no year searches the latest annual filing and says so in a note.
 
 ```
 pip install -r requirements.txt

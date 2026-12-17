@@ -76,9 +76,13 @@ The model-written SQL fallback is correct about two times in three on fresh ques
 | 4 | With a calculator the same agent passed 13 of 20 (5 of 20 before). Rules plus calculator pass 19 of 20 on that set, tuned to the set. |
 | 5 | A rule-based verifier corrects false premises, checks single figures and citations. On a 12-question set it raised 7 of 12 to 10 of 12. The two misses are filings explanations with unrelated figures. |
 
+## Chat interface
+
+A Streamlit page (`streamlit run scripts/app.py`) runs the whole system in the browser: example questions, the answer, how it was answered and its sources. Using it exposed a filings question with no year that mixed filings from different years; the router now searches the latest annual filing when no period is named (4 question check, S01 fixed, others unchanged).
+
 ## Status
 
-All five levels are built and evaluated. Remaining weaknesses are documented in `TECHNICAL_DOCUMENTATION.md`, section 33: open-ended explanations from the filings are not verified, the agent is slow, and the Level 4 and 5 sets were seen when the rules were written.
+All five levels are built and evaluated, and a chat interface runs on top. Remaining weaknesses are documented in `TECHNICAL_DOCUMENTATION.md`, section 33: open-ended explanations from the filings are not verified, the agent is slow, and the Level 4 and 5 sets were seen when the rules were written.
 
 ## Working principles
 
