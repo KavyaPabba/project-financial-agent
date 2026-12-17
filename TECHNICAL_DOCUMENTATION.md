@@ -604,8 +604,24 @@ The Level 5 set has 12 questions: 7 with a false premise, 2 with a true premise,
 
 All 7 false-premise questions are corrected with the verifier on. Three of them (V02, V04 and V06) were answered with an invented explanation without it. The two misses are the true-premise questions V08 and V09, where the filings search wrote explanations containing unrelated figures (for example "$4.5 billion" for JPMorgan's 2025 net income, which was $57,048 million). The figure check does not apply to open "why" answers, so the verifier does not catch them. The false-premise questions were written after the verifier was built, so the 7 of 7 reflects design for those cases. The previous failures X27 (Level 2 hard set) and A20 (Set 3) are both now handled.
 
+### 32.2 Filings questions with no period (found through the chat interface)
+
+Trying the interface exposed a fault the question sets had not: asked "What are the main business segments of GE?", the filings search mixed filings from different years and answered with segments from the FY2023 filing (Power, Renewable Energy) next to Aerospace, which became the company itself after the GE Vernova separation in April 2024. The current filing says GE Aerospace has two segments, Commercial Engines & Services and Defense & Propulsion Technologies. The cause was that a question naming no year searched all 36 filings.
+
+The fix is in the router, and Level 1's retrieval code is unchanged. `default_to_latest` checks a filings question that names no year, quarter or filing type and does not ask about change over time (words such as over time, change, compare, since). For those, it adds "in FY2025" to the text sent to the search, which the existing period filter then reads, so only the latest annual filing is searched. The answer carries a note saying so. Setting `RAG_SCOPE=all` restores the earlier behaviour for evaluation.
+
+| Question | Before | After |
+|---|---|---|
+| S01 GE segments, no year | Incorrect | Correct |
+| S02 GE segments, other wording | Correct | Correct |
+| S03 JPMorgan segments, no year | Correct | Correct |
+| S04 GE segments in 2023 (control) | Correct | Correct |
+
+Four questions is too few to give a rate, and S01 is the question that revealed the fault, so the result shows the fix works on that case and leaves year-specific questions unchanged. It does not help V08 and V09, which already name a year.
+
 ## 33. Limitations of Levels 3 to 5
 
+- Questions that name a year but ask for an explanation (V08, V09) can still produce unrelated figures from the filings search; the scope fix does not address them.
 - The 8B agent is slow and unreliable even with a calculator, so it is optional and not part of the default path.
 - The rule-based router and verifier cover the 17 metrics and the question shapes listed above. Questions outside them go to the filings search, whose long explanations are not verified.
 - The verifier checks direction and single figures. It does not check the reasoning or every number inside a long filings answer (V08, V09).
@@ -650,6 +666,10 @@ python3 scripts/run_level2_eval.py --phase live --agent all --questions data/eva
 | `data/eval/level4_*` | Rules and agent-with-calculator results and grading sheets |
 | `data/eval/level5_*` | Level 5 questions, results with the verifier off and on, grading sheets |
 
-## 37. Summary (Levels 1 to 5)
+## 37. Chat interface
+
+`scripts/app.py` is a Streamlit page over `router.answer`. It adds no logic: it passes the question to the same function the command line uses and shows the answer, a label for the route taken (with premise corrections labelled separately), the routing reason and the sources. Dollar signs are escaped so amounts are not read as formulas. It shows whether Qdrant and Ollama are running, turns a stopped service into a plain message, and keeps the agent behind a switch that is off by default. It was checked with Streamlit's built-in app test runner against a lookup, a calculation, a false premise and a refusal. Start it with `streamlit run scripts/app.py`.
+
+## 38. Summary (Levels 1 to 5)
 
 The system answers questions about three companies from 36 filings and the SEC's structured data. Facts and arithmetic come from the database and exact code, descriptive questions come from retrieval over the filings, and a verifier checks premises, single figures and citations. The measured story is a chain of honest comparisons. A model-driven agent was worse than a plain SQL fallback (4 of 16 against 8 of 16). Giving the arithmetic to code lifted the same agent to 13 of 20, and answering with rules and the calculator reaches 19 of 20, though that score is tuned to the set. The verifier raised the false-premise set from 7 of 12 to 10 of 12. What remains weak is open-ended explanation from the filings, where a local 7B model sometimes writes unrelated figures, and that part is reported rather than hidden.

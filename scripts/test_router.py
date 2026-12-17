@@ -336,6 +336,21 @@ r = router.route(q, use_model=True, ask_model=lambda m: '{"shape": "compare", "m
 check("a model-chosen shape still needs rule-found company, metric and period",
       r.route == "template" and r.plan.companies == ["JPM", "GE"], f"{r.route} {r.reason}")
 
+
+# ---------------------------------------------------------------- filings questions with no period go to the latest filing
+for q6, scoped in [
+    ("What are the main business segments of GE?", True),
+    ("Which segments does GE report?", True),
+    ("How did GE's revenue change over time?", False),
+    ("What are JPMorgan's main risks in 2024?", False),
+    ("What was SPG's occupancy in the first quarter of 2025?", False),
+    ("What does the 10-K say about GE's backlog?", False),
+    ("What were JPMorgan's CET1 ratios in 2023 and 2025?", False),
+]:
+    q_out, note = router.default_to_latest(q6)
+    check(("scoped to FY2025: " if scoped else "left alone: ") + q6,
+          (q_out.endswith("in FY2025?") and note is not None) if scoped else (q_out == q6 and note is None), q_out)
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed.")

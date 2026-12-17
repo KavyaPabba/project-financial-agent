@@ -79,6 +79,17 @@ The cross-period questions that Level 1 answered poorly (3 of 8) are now answere
 
 The agent did worse than the plain SQL fallback, so it is optional (`--agent`). Moving all arithmetic into an exact calculator is what improved results. The verifier corrects questions that assume a wrong direction (for example "why did net income fall" when it rose). It does not check the figures inside long explanations taken from the filings, and two such questions still fail. Details are in `TECHNICAL_DOCUMENTATION.md`, Part 3.
 
+## Chat interface
+
+A chat page runs the whole system in the browser: example questions to click, the answer, how it was answered (database lookup, filings search, premise check, refusal) and expandable sources.
+
+```
+pip install -r requirements.txt
+streamlit run scripts/app.py
+```
+
+Number questions work with only the database built (`python3 scripts/build_xbrl_db.py`). Questions about the content of the filings also need Qdrant (`docker compose up -d`) and Ollama running; the sidebar shows which services are up. The tool-calling agent is a switch in the sidebar and is off by default.
+
 ## Stack
 
 | Part | Choice |
@@ -166,6 +177,7 @@ python3 scripts/test_verifier.py
 
 | Path | Contents |
 |---|---|
+| `scripts/app.py` | Chat interface (Streamlit) |
 | `scripts/` | Parsing, chunking, embedding, retrieval, generation, structured data, SQL, router, pipeline, evaluation and test code |
 | `data/filing_manifest.csv` | The 36 filings in scope (CIK, form, period, accession number) |
 | `data/eval/` | Question sets, saved results and grading sheets |

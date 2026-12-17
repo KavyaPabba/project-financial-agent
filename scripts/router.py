@@ -850,6 +850,28 @@ def format_sql_rows(columns, rows, max_rows=12):
 _rag_cache = {}
 
 
+MULTI_PERIOD = re.compile(
+    r"\b(over time|trend\w*|chang\w+|histor\w+|since|compar\w+|across|each year|every year|evolv\w+|"
+    r"between|versus|vs\.?|year over year|from (?:one|the)\b)\b", re.IGNORECASE)
+LATEST_YEAR = 2025
+LATEST_NOTE = ("No period was named, so only the latest annual filing (FY2025 10-K) was searched. "
+               "Name a year or quarter to search other filings.")
+
+
+def default_to_latest(question):
+    """A question that names no period and does not ask about change over time is about the present.
+    Searching every filing mixes years (a 2023 answer next to a 2025 one), so the search is scoped to the
+    latest annual filing by adding the year to the question text. The Level 1 retrieval code is not changed:
+    it already filters by the year it finds in the question. Returns (question_for_search, note or None)."""
+    from query_filters import detect_filters
+    if os.environ.get("RAG_SCOPE") == "all":      # evaluation only: the behaviour before this change
+        return question, None
+    f = detect_filters(question)
+    if f["fiscal_periods"] or f["filing_type"] or f["warnings"] or MULTI_PERIOD.search(question):
+        return question, None
+    return f"{question.rstrip(' ?.')} in FY{LATEST_YEAR}?", LATEST_NOTE
+
+
 def run_rag(question, show_chunks=False):
     import ask
     if "models" not in _rag_cache:
@@ -857,8 +879,16 @@ def run_rag(question, show_chunks=False):
             raise RuntimeError("Qdrant or Ollama is not running")
         _rag_cache["models"] = ask.load_models()
     model, client, reranker = _rag_cache["models"]
-    retrieved = ask.retrieve_step(question, model, client, reranker)
-    return ask.generate_step(retrieved)
+    search_question, note = default_to_latest(question)
+    retrieved = ask.retrieve_step(search_question, model, client, reranker)
+    retrieved["question"] = search_question
+    record = ask.generate_step(retrieved)
+    record["question"] = question
+    if note:
+        record["scope_note"] = note
+        if record.get("answer") and not record.get("refused"):
+            record["answer"] = f"{record['answer']}\n\nNote: {note}"
+    return record
 
 
 def agent_sources(steps):

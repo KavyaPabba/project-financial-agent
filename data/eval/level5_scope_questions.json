@@ -1,0 +1,42 @@
+[
+ {
+  "id": "S01",
+  "expected_route": "rag",
+  "group": "no_year",
+  "category": "answerable",
+  "question": "What are the main business segments of GE?",
+  "expected_answer": "GE Aerospace's two reportable segments: Commercial Engines & Services and Defense & Propulsion Technologies (FY2025 10-K). Should not name Power or Renewable Energy as current segments.",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "S02",
+  "expected_route": "rag",
+  "group": "no_year",
+  "category": "answerable",
+  "question": "Which segments does GE report?",
+  "expected_answer": "Commercial Engines & Services and Defense & Propulsion Technologies (FY2025 10-K). Should not name Power or Renewable Energy.",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "S03",
+  "expected_route": "rag",
+  "group": "no_year",
+  "category": "answerable",
+  "question": "What are JPMorgan's reportable business segments?",
+  "expected_answer": "Three: Consumer & Community Banking, Commercial & Investment Bank, Asset & Wealth Management, with the rest in Corporate.",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "S04",
+  "expected_route": "rag",
+  "group": "with_year",
+  "category": "answerable",
+  "question": "What are the main business segments of GE in 2023?",
+  "expected_answer": "Three segments: Aerospace, Renewable Energy and Power (FY2023 10-K). Year-specific questions must still work.",
+  "numbers": [],
+  "strings": []
+ }
+]
