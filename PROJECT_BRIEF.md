@@ -2,7 +2,7 @@
 
 ## What this project is
 
-A tool that answers questions about company financial filings and cites its sources. It combines retrieval-augmented generation (RAG) over the filings, a structured database with tested query templates, and a router that chooses between them; later levels add full agentic tool use. It uses real SEC filings, not synthetic data, and treats evaluation as a core deliverable: every answer is hand-graded against the filing text and every miss is traced to a cause.
+A tool that answers questions about company financial filings and cites its sources. It combines retrieval-augmented generation (RAG) over the filings, a structured database with tested query templates, and a router that chooses between them; an optional tool-calling agent, an exact calculator and a verifier. It uses real SEC filings, not synthetic data, and treats evaluation as a core deliverable: every answer is hand-graded against the filing text and every miss is traced to a cause.
 
 The full design and results are in `TECHNICAL_DOCUMENTATION.md`. The first (Level 1) evaluation write-up is in `EVALUATION.md`.
 
@@ -12,9 +12,9 @@ The full design and results are in `TECHNICAL_DOCUMENTATION.md`. The first (Leve
 |---|---|---|
 | 1 | Basic RAG: ingest filings, chunk, embed, store in a vector database, answer with citations. No agent. | Complete |
 | 2 | Add a SQL tool for structured financial data, alongside RAG, with a router that chooses the route per question. | Complete |
-| 3 | Turn the router into a full agent: the model chooses between tools, can call several and combine the results. | Planned |
-| 4 | Add a financial calculator tool (growth rates, margins, debt to equity, return on equity) so ratios and changes are computed in code, not by the language model. | Planned |
-| 5 | Add a second verifier agent that independently checks the first agent's calculations and citations before the answer is shown. | Planned |
+| 3 | Turn the router into a full agent: the model chooses between tools, can call several and combine the results. | Complete (measured worse than the baseline, kept optional) |
+| 4 | Add a financial calculator tool (growth rates, margins, debt to equity, return on equity) so ratios and changes are computed in code, not by the language model. | Complete |
+| 5 | Add a second verifier agent that independently checks the first agent's calculations and citations before the answer is shown. | Complete (rule-based verifier) |
 
 ## Data
 
@@ -68,9 +68,17 @@ Whole-system evaluation on fresh, hand-graded questions (strict grading), with f
 
 The model-written SQL fallback is correct about two times in three on fresh questions (6 of 9 held out), so it is the last route and shows its query. Run 2 scores are tuned to the questions they were fixed on, so the run 1 scores are the fair measure for new questions. Three failures remain: a SQL ranking where one company uses a different concept name, a split question whose filings half loses context, and a false premise accepted by the generator.
 
+## Levels 3 to 5 outcome
+
+| Level | Result |
+|---|---|
+| 3 | The tool-calling agent (Llama 3.1 8B) passed 4 of 16 agent-routed questions against 8 of 16 for the SQL fallback, so it stays optional. Causes: arithmetic errors, malformed tool calls, very slow calls. |
+| 4 | With a calculator the same agent passed 13 of 20 (5 of 20 before). Rules plus calculator pass 19 of 20 on that set, tuned to the set. |
+| 5 | A rule-based verifier corrects false premises, checks single figures and citations. On a 12-question set it raised 7 of 12 to 10 of 12. The two misses are filings explanations with unrelated figures. |
+
 ## Status
 
-Levels 1 and 2 are complete. The next step is Level 3, turning the router into a tool-calling agent, followed by the calculator (Level 4) and the verifier agent (Level 5). The remaining Level 2 failures point to the work ahead: a verifier for false premises and better handling of ratios across companies.
+All five levels are built and evaluated. Remaining weaknesses are documented in `TECHNICAL_DOCUMENTATION.md`, section 33: open-ended explanations from the filings are not verified, the agent is slow, and the Level 4 and 5 sets were seen when the rules were written.
 
 ## Working principles
 

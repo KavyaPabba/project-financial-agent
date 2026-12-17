@@ -67,6 +67,18 @@ Two sets of 30 hand-graded questions across all routes, graded strictly. Run 1 i
 
 The cross-period questions that Level 1 answered poorly (3 of 8) are now answered by templates, with every number computed in code and traceable to a filing. The run 2 results are tuned to the questions they were fixed on, so the run 1 scores are the fair indication for new questions. The model-written SQL fallback is correct about two times in three on fresh questions, which is why it is the last route and is always labelled. Three failures remain and are documented with their causes (a SQL ranking over a company that uses a different concept name, a split that loses context for the filings search, and a false premise that the generator accepts).
 
+## Results (Levels 3 to 5)
+
+| Test | Result |
+|---|---|
+| Set 3, SQL fallback (16 agent-routed questions) | 8 of 16 |
+| Set 3, tool-calling agent | 4 of 16 (5 of 20 overall) |
+| Set 3, agent with calculator tool | 13 of 20 |
+| Set 3, rules and calculator | 19 of 20 (tuned to the set) |
+| False-premise set, verifier off, then on | 7 of 12, then 10 of 12 |
+
+The agent did worse than the plain SQL fallback, so it is optional (`--agent`). Moving all arithmetic into an exact calculator is what improved results. The verifier corrects questions that assume a wrong direction (for example "why did net income fall" when it rose). It does not check the figures inside long explanations taken from the filings, and two such questions still fail. Details are in `TECHNICAL_DOCUMENTATION.md`, Part 3.
+
 ## Stack
 
 | Part | Choice |
@@ -139,12 +151,15 @@ python3 scripts/make_grading_sheet.py data/eval/results_x.jsonl data/eval/gradin
 
 ## Tests
 
-The Level 2 tests need neither Docker nor a language model:
+The tests need neither Docker nor a language model:
 
 ```
 python3 scripts/test_structured_tools.py
 python3 scripts/test_sql_guardrails.py
 python3 scripts/test_router.py
+python3 scripts/test_calculator.py
+python3 scripts/test_agent.py
+python3 scripts/test_verifier.py
 ```
 
 ## Repository layout
@@ -164,7 +179,7 @@ python3 scripts/test_router.py
 
 Level 1: Cross-period questions are the weak spot. The model often states both figures but not the change, or computes the change itself and gets it wrong. A few answerable questions are still not retrieved, such as a firm-wide total across three years. The test sets are small (34 and 12 questions), so all rates are indicative. Each RAG answer takes about two minutes with a local model on a CPU-based setup.
 
-Level 2: the structured data holds consolidated standard concepts only (no segments, FFO, headcount or occupancy), the metric dictionary has 15 metrics, the router is rule-based and can misroute unusual wording or companies outside its blocklist, and the SQL fallback is unverified. Both Level 2 question sets are small (30 questions each). Details are in `TECHNICAL_DOCUMENTATION.md`, sections 23 and 24.
+Level 2: the structured data holds consolidated standard concepts only (no segments, FFO, headcount or occupancy), the metric dictionary has 17 metrics, the router is rule-based and can misroute unusual wording or companies outside its blocklist, and the SQL fallback is unverified. Both Level 2 question sets are small (30 questions each). Levels 3 to 5: the agent is slow and less accurate than the rules, the verifier checks direction, single figures and citations only, and the question sets are small. Details are in `TECHNICAL_DOCUMENTATION.md`, sections 23, 24 and 33.
 
 ## Data source
 

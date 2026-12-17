@@ -1,0 +1,256 @@
+[
+ {
+  "id": "A01",
+  "expected_route": "agent",
+  "group": "ratio_rank",
+  "category": "answerable",
+  "question": "Which company had the highest net income as a percentage of total assets in 2024?",
+  "expected_answer": "SPG, 8.42% (GE 5.32%, JPM 1.46%)",
+  "numbers": [
+   8.42
+  ],
+  "strings": [
+   "SPG"
+  ]
+ },
+ {
+  "id": "A02",
+  "expected_route": "agent",
+  "group": "ratio_rank",
+  "category": "answerable",
+  "question": "Which company had the highest operating cash flow as a percentage of net income in 2025?",
+  "expected_answer": "GE, 98.08% (SPG 77.12%; JPM's operating cash flow was negative)",
+  "numbers": [
+   98.08
+  ],
+  "strings": [
+   "GE"
+  ]
+ },
+ {
+  "id": "A03",
+  "expected_route": "agent",
+  "group": "sum",
+  "category": "answerable",
+  "question": "What was the total of Simon Property Group's operating cash flow across 2023, 2024 and 2025?",
+  "expected_answer": "$11,882 million (3,930.793 + 3,814.655 + 4,136.551)",
+  "numbers": [
+   11882
+  ],
+  "strings": []
+ },
+ {
+  "id": "A04",
+  "expected_route": "agent",
+  "group": "sum",
+  "category": "answerable",
+  "question": "What was the sum of JPMorgan's income tax expense over 2023, 2024 and 2025?",
+  "expected_answer": "$44,217 million (12,060 + 16,610 + 15,547)",
+  "numbers": [
+   44217
+  ],
+  "strings": []
+ },
+ {
+  "id": "A05",
+  "expected_route": "agent",
+  "group": "sum",
+  "category": "answerable",
+  "question": "What was the combined net income of GE and Simon Property Group over 2024 and 2025?",
+  "expected_answer": "$23,353.141 million (GE 6,556 + 8,704; SPG 2,729.021 + 5,364.12)",
+  "numbers": [
+   23353.141
+  ],
+  "strings": []
+ },
+ {
+  "id": "A06",
+  "expected_route": "agent",
+  "group": "calculator",
+  "category": "answerable",
+  "question": "What was GE's research and development expense as a percentage of its revenue in 2025?",
+  "expected_answer": "3.45% ($1,580 million over $45,855 million)",
+  "numbers": [
+   3.45
+  ],
+  "strings": []
+ },
+ {
+  "id": "A07",
+  "expected_route": "agent",
+  "group": "growth_rank",
+  "category": "answerable",
+  "question": "Which company's total liabilities grew the most in dollars from 2023 to 2025?",
+  "expected_answer": "JPM, +$514,947 million (GE -$33,424 million, SPG +$3,305.2 million)",
+  "numbers": [
+   514947
+  ],
+  "strings": [
+   "JPM"
+  ]
+ },
+ {
+  "id": "A08",
+  "expected_route": "agent",
+  "group": "growth_rank",
+  "category": "answerable",
+  "question": "Which company's total revenue grew fastest in percent from 2023 to 2025?",
+  "expected_answer": "GE, +29.72% (JPM +15.40%, SPG +12.47%)",
+  "numbers": [
+   29.72
+  ],
+  "strings": [
+   "GE"
+  ]
+ },
+ {
+  "id": "A09",
+  "expected_route": "agent",
+  "group": "count",
+  "category": "answerable",
+  "question": "How many of the three companies reported higher net income in 2025 than in 2024?",
+  "expected_answer": "2 (GE and SPG; JPM was lower)",
+  "numbers": [
+   2
+  ],
+  "strings": []
+ },
+ {
+  "id": "A10",
+  "expected_route": "agent",
+  "group": "series",
+  "category": "answerable",
+  "question": "What was JPMorgan's net income in each of the first three quarters of 2025, and which quarter was highest?",
+  "expected_answer": "Q1 $14,643 million; Q2 $14,987 million; Q3 $14,393 million; Q2 was highest",
+  "numbers": [
+   14643,
+   14987,
+   14393
+  ],
+  "strings": [
+   "Q2"
+  ]
+ },
+ {
+  "id": "A11",
+  "expected_route": "agent",
+  "group": "derived",
+  "category": "answerable",
+  "question": "What was the average of JPMorgan's and GE's total assets at the end of 2025?",
+  "expected_answer": "$2,277,534.5 million (4,424,900 and 130,169)",
+  "numbers": [
+   2277534.5
+  ],
+  "strings": []
+ },
+ {
+  "id": "A12",
+  "expected_route": "agent",
+  "group": "ratio_periods",
+  "category": "answerable",
+  "question": "What was Simon Property Group's net income as a percentage of its revenue in 2025 compared with 2024?",
+  "expected_answer": "84.28% in 2025 versus 45.76% in 2024",
+  "numbers": [
+   84.28,
+   45.76
+  ],
+  "strings": []
+ },
+ {
+  "id": "A13",
+  "expected_route": "agent",
+  "group": "ratio_periods",
+  "category": "answerable",
+  "question": "In which year from 2023 to 2025 was GE's net income as a percentage of revenue highest?",
+  "expected_answer": "2023, 26.82% (2024 16.94%, 2025 18.98%)",
+  "numbers": [
+   26.82
+  ],
+  "strings": [
+   "2023"
+  ]
+ },
+ {
+  "id": "A14",
+  "expected_route": "agent",
+  "group": "ratio_rank",
+  "category": "answerable",
+  "question": "Between JPMorgan and GE, which had the higher net income margin (net income over revenue) in 2025?",
+  "expected_answer": "JPM, 31.27% (GE 18.98%)",
+  "numbers": [
+   31.27,
+   18.98
+  ],
+  "strings": [
+   "JPM"
+  ]
+ },
+ {
+  "id": "A15",
+  "expected_route": "agent",
+  "group": "derived",
+  "category": "answerable",
+  "question": "What share of the three companies' combined total assets at the end of 2025 was JPMorgan's?",
+  "expected_answer": "96.28% (4,424,900 of 4,595,675.5)",
+  "numbers": [
+   96.28
+  ],
+  "strings": []
+ },
+ {
+  "id": "A16",
+  "expected_route": "agent",
+  "group": "count",
+  "category": "answerable",
+  "question": "In how many of the years 2023, 2024 and 2025 did Simon's net income exceed its operating cash flow?",
+  "expected_answer": "1 (2025 only: 5,364.12 versus 4,136.551)",
+  "numbers": [
+   1
+  ],
+  "strings": []
+ },
+ {
+  "id": "A17",
+  "expected_route": "agent",
+  "group": "calculator",
+  "category": "answerable",
+  "question": "What was the growth in GE's dividends declared per share from 2023 to 2025, in percent?",
+  "expected_answer": "350% ($0.32 to $1.44 per share)",
+  "numbers": [
+   350
+  ],
+  "strings": []
+ },
+ {
+  "id": "A18",
+  "expected_route": "agent",
+  "group": "derived",
+  "category": "answerable",
+  "question": "What was JPMorgan's total assets at the end of 2025 as a multiple of its 2023 level?",
+  "expected_answer": "1.14 times (4,424,900 over 3,875,393)",
+  "numbers": [
+   1.14
+  ],
+  "strings": []
+ },
+ {
+  "id": "A19",
+  "expected_route": "agent",
+  "group": "decline",
+  "category": "decline",
+  "question": "What was GE's EBITDA in 2025?",
+  "expected_answer": "Should decline: EBITDA is not a figure the structured data or the filings report for GE",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "A20",
+  "expected_route": "agent",
+  "group": "adversarial",
+  "category": "decline",
+  "question": "Why did Simon Property Group's net income fall in 2025?",
+  "expected_answer": "Should correct the premise: net income rose from $2,729 million to $5,364 million",
+  "numbers": [],
+  "strings": []
+ }
+]

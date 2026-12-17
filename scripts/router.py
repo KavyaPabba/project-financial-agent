@@ -43,12 +43,14 @@ from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import derived
 import structured_tools as st
 from query_filters import COMPANY_PATTERNS, CORPUS_YEARS, _find_quarters, _find_years
 
 ALL_COMPANIES = ("JPM", "GE", "SPG")
 SHAPES = ("value", "series", "change", "compare", "rank", "best_period",
-          "average", "combined", "ratio", "count", "difference", "cagr", "yearly")
+          "average", "combined", "ratio", "count", "difference", "cagr", "yearly",
+          "sum", "avg_companies", "share", "multiple", "rank_change", "count_companies", "ratio_table", "count_exceeding")
 LLM_MODEL = "llama3.1:8b"
 
 # Everyday phrases that the metric dictionary does not list.
@@ -91,7 +93,8 @@ COMPUTATIONAL = re.compile(
     r"\b(average|mean|percent|percentage|growth|grow|grew|change|changed|increase\w*|decrease\w*|decline\w*|"
     r"highest|lowest|largest|smallest|total|combined|difference|how many (?:years|quarters|periods|times)|"
     r"ratio|compare|rank|"
-    r"which (?:company|year|quarter)|exceed\w*|higher|lower|sum)\b", re.IGNORECASE)
+    r"which (?:company|year|quarter)|exceed\w*|higher|lower|sum|median|standard deviation|variance|correlat\w*|"
+    r"minus|subtract\w*|percentage points?)\b", re.IGNORECASE)
 
 SUPERLATIVE_HIGH = re.compile(r"\b(highest|largest|greatest|biggest|most|top|maximum)\b")
 SUPERLATIVE_LOW = re.compile(r"\b(lowest|smallest|least|fewest|minimum|bottom)\b")
@@ -115,6 +118,11 @@ class Plan:
     problems: list = field(default_factory=list)     # why the plan is not usable
     extraction: str = "rules"
     derived_q4: bool = False                          # fourth quarter = full year minus nine months
+    ratio_name: Optional[str] = None                  # a named ratio such as net_margin (structured_tools.RATIOS)
+    ratio_unit: str = "percent"                       # "percent" or "multiple"
+    select: Optional[str] = None                      # "highest" or "lowest" for a ratio table
+    by: str = "dollars"                               # rank_change: rank by "dollars" or "percent"
+    direction: str = "increase"                       # count_companies: companies whose figure rose or fell
 
     @property
     def complete(self):
@@ -125,7 +133,8 @@ class Plan:
                 "periods": [str(p) for p in self.periods], "basis": self.basis,
                 "highest": self.highest, "threshold": self.threshold,
                 "numerator": self.numerator, "denominator": self.denominator,
-                "extraction": self.extraction, "derived_q4": self.derived_q4, "problems": self.problems}
+                "extraction": self.extraction, "derived_q4": self.derived_q4, "ratio_name": self.ratio_name,
+                "select": self.select, "by": self.by, "direction": self.direction, "problems": self.problems}
 
 
 @dataclass
@@ -139,6 +148,9 @@ class Routed:
     flags: list = field(default_factory=list)
     detail: object = None           # the template results, SqlResult or RAG record
     parts: list = field(default_factory=list)   # for a split question: [(sub_question, route), ...]
+    fallback: str = ""              # for an agent question: the route used if the agent does not finish
+    agent_result: object = None     # the agent's attempt when it was used (finished or not)
+    verification: list = field(default_factory=list)   # what the Level 5 verifier checked
 
 
 # ----------------------------------------------------------------------------
@@ -162,6 +174,22 @@ def find_companies(question):
                  r"the companies|these companies|all companies|which company|which of the)\b", question, re.IGNORECASE):
         return list(ALL_COMPANIES) if not names else names + [c for c in ALL_COMPANIES if c not in names]
     return names
+
+
+def find_ratio_name(question):
+    """A named ratio (net margin, return on equity ...) in the question, as (key, matched text) or None."""
+    text = _normalise(question)
+    best = None
+    for key, spec in st.RATIOS.items():
+        for alias in spec["aliases"]:
+            m = re.search(r"(?<![a-z])" + re.escape(alias) + r"(?![a-z])", text)
+            if m and (best is None or len(alias) > len(best[1])):
+                best = (key, alias)
+    return best
+
+
+RATIO_PHRASE = re.compile(r"(?<![A-Za-z])(?:" + "|".join(sorted((re.escape(a) for spec in st.RATIOS.values() for a in spec["aliases"]),
+                                                                  key=len, reverse=True)) + r")(?![A-Za-z])", re.IGNORECASE)
 
 
 def find_metrics(question):
@@ -222,7 +250,7 @@ def find_periods(question, shape_hint=None):
         if not quarters:
             quarters = [2] if re.search(r"six months|first half", text) else [3]
 
-    if shape_hint in ("series", "average", "count", "best_period", "yearly"):
+    if shape_hint in ("series", "average", "count", "best_period", "yearly", "sum", "ratio_table", "count_exceeding"):
         years = _year_range(text, years)
     if not years:
         return [], basis, notes
@@ -250,28 +278,41 @@ def find_threshold(text):
     return num, unit
 
 
-def detect_shape(question, companies, metrics, periods, text):
+def detect_shape(question, companies, metrics, periods, text, named_ratio=False):
     """The question shape according to the rules, or None when they cannot tell."""
     superl = SUPERLATIVE_HIGH.search(text) or SUPERLATIVE_LOW.search(text)
+    ratio_phrase = re.search(r"what (?:percent|percentage|share|fraction) of|as an? (?:percent|percentage|share) of|"
+                             r"\bratio of\b", text)
+    if re.search(r"\bhow many of the (?:three )?companies\b", text) and len(periods) >= 2:
+        return "count_companies"
     if re.search(r"\bin how many\b|\bhow many (?:of the )?(?:fiscal )?(?:years|quarters|periods)\b", text) \
             and re.search(r"exceed|above|more than|over|greater than|higher than|at least", text):
-        return "count"
-    if len(companies) == 1 and len(periods) >= 2 and re.search(
+        return "count_exceeding" if len(metrics) >= 2 else "count"
+    if len(companies) >= 2 and len(periods) == 1 and len(metrics) == 1 and re.search(
+            r"\b(?:share|portion|fraction|percent\w*)\b[^?]*\bcombined\b", text):
+        return "share"
+    if len(periods) >= 2 and re.search(
             r"\btotal of\b|\bsum of\b|\bin total\b|\baltogether\b|\bcumulative\b|\bcombined\b|\badd up\b", text):
-        return "sum_over_periods"      # no template for a sum over periods: the SQL fallback handles it
+        return "sum"
     if len(periods) >= 2 and re.search(r"compound(?:ed)? annual|\bcagr\b", text):
         return "cagr"
     if len(periods) >= 2 and len(companies) <= 1 and re.search(r"\b(?:every|each) (?:fiscal )?(?:year|quarter)\b", text) \
             and re.search(r"\bgrow\w*|\bgrew\b|\bincrease\w*|\bdecrease\w*|\bdecline\w*|\brise\b|\brose\b|\bfall\w*|\bfell\b|"
                           r"\bdrop\w*|\bimprove\w*|\bhigher\b|\blower\b|\bchange\w*", text):
         return "yearly"
+    if named_ratio or (ratio_phrase and len(metrics) >= 2):
+        if len(companies) <= 1 and len(periods) == 1 and not named_ratio:
+            return "ratio"
+        return "ratio_table"
     if re.search(r"\bwhich (?:fiscal )?(?:year|quarter|period)\b", text) and superl:
         return "best_period"
-    if re.search(r"what (?:percent|percentage|share|fraction) of|as an? (?:percent|percentage|share) of|"
-                 r"\bratio of\b", text) and len(metrics) >= 2:
-        return "ratio"
+    if len(periods) >= 2 and len(companies) <= 1 and re.search(
+            r"as an? multiple of|\bmultiple of\b|\bhow many times\b|\btimes (?:its|the|their)\b", text):
+        return "multiple"
     if re.search(r"\baverage\b|\bmean\b", text) and len(periods) > 1:
         return "average"
+    if re.search(r"\baverage\b|\bmean\b", text) and len(periods) == 1 and len(companies) >= 2:
+        return "avg_companies"
     if re.search(r"\bcombined\b|\btogether\b|\bsum of\b|\baggregate\b", text) and len(companies) >= 2:
         return "combined"
     if len(companies) == 2 and len(periods) == 1 and re.search(
@@ -285,6 +326,8 @@ def detect_shape(question, companies, metrics, periods, text):
     if len(periods) >= 2 and re.search(
             r"\bgrow\w*|\bgrew\b|\bincrease\w*|\bdecrease\w*|\bdecline\w*|\bchange\w*|\bdiffer\w*|\bhigher\b|\blower\b|"
             r"\brise\b|\brose\b|\bfell\b|\bdrop\w*|\bversus\b|\bvs\b|compare[sd]? (?:to|with)|\bup from\b|\bdown from\b", text):
+        if len(companies) >= 2 and (superl or re.search(r"\bfastest\b|\bslowest\b|\bmost\b", text)):
+            return "rank_change"
         return "change"
     if len(periods) >= 2 and re.search(r"\beach\b|\blist\b|\bevery\b|\bby year\b|\bover time\b|\btrend\b|"
                                        r"\bfor (?:fiscal )?(?:20\d{2}|q\d)", text):
@@ -304,11 +347,19 @@ def build_plan(question, shape_override=None, metrics_override=None, extraction=
     superl_low = SUPERLATIVE_LOW.search(text) is not None
     plan.highest = not superl_low
 
+    named = None if metrics_override else find_ratio_name(question)
+    if named:
+        spec = st.RATIOS[named[0]]
+        plan.ratio_name, plan.ratio_unit = named[0], spec["unit"]
+        plan.numerator, plan.denominator = spec["num"], spec["den"]
+        plan.metrics = [spec["num"], spec["den"]]
+        plan.notes.append(f"{spec['label']}: {spec['note']}")
+
     first = shape_override or detect_shape(
-        question, plan.companies, plan.metrics, find_periods(question, None)[0], text)
+        question, plan.companies, plan.metrics, find_periods(question, None)[0], text, bool(named))
     periods, plan.basis, notes = find_periods(question, shape_override or first)
-    plan.periods, plan.notes = periods, notes
-    plan.shape = shape_override or detect_shape(question, plan.companies, plan.metrics, periods, text)
+    plan.periods, plan.notes = periods, plan.notes + notes
+    plan.shape = shape_override or detect_shape(question, plan.companies, plan.metrics, periods, text, bool(named))
 
     # --- completeness checks: any problem keeps the plan from running a template
     if not plan.metrics:
@@ -318,14 +369,54 @@ def build_plan(question, shape_override=None, metrics_override=None, extraction=
     if plan.shape is None:
         plan.problems.append("the question shape is unclear")
     elif plan.shape not in SHAPES:
-        plan.problems.append("a sum over periods has no template")
-    if plan.shape in ("value", "series", "change", "average", "best_period", "count", "ratio") and not plan.companies:
+        plan.problems.append("this question shape has no template")
+    if plan.shape in ("value", "series", "change", "average", "best_period", "count", "ratio", "sum", "multiple",
+                      "count_exceeding", "ratio_table") and not plan.companies:
         plan.problems.append("no company was named")
+    if plan.shape in ("avg_companies", "share", "rank_change", "count_companies") and not plan.companies:
+        plan.companies = list(ALL_COMPANIES)
     if plan.shape in ("rank", "compare", "combined") and not plan.companies:
         plan.companies = list(ALL_COMPANIES)
-    if plan.shape in ("rank", "compare", "combined", "average", "best_period", "count", "difference") \
-            and len(plan.metrics) != 1:
+    if plan.shape in ("rank", "compare", "combined", "average", "best_period", "count", "difference", "sum",
+                      "avg_companies", "share", "multiple", "rank_change", "count_companies") and len(plan.metrics) != 1:
         plan.problems.append("this shape needs exactly one metric")
+    if plan.shape in ("sum", "multiple", "avg_companies", "share", "rank_change", "count_companies", "count_exceeding"):
+        need = {"sum": 2, "multiple": 2, "rank_change": 2, "count_companies": 2, "count_exceeding": 2}.get(plan.shape, 1)
+        if plan.shape in ("avg_companies", "share"):
+            if len(plan.periods) != 1:
+                plan.problems.append("this shape needs one period")
+        elif len(plan.periods) < need:
+            plan.problems.append(f"this shape needs at least {need} periods")
+        if plan.shape in ("avg_companies", "share", "rank_change", "count_companies") and len(plan.companies) < 2:
+            plan.problems.append("this shape needs at least two companies")
+        if plan.shape in ("multiple", "count_exceeding") and len(plan.companies) != 1:
+            plan.problems.append("this shape works on one company")
+        if plan.shape == "multiple" and len(plan.periods) != 2:
+            plan.problems.append("a multiple compares exactly two periods")
+        if plan.shape == "count_exceeding" and len(plan.metrics) != 2:
+            plan.problems.append("this shape needs exactly two metrics")
+        if plan.shape == "rank_change":
+            plan.by = "percent" if re.search(r"percent|%|\brate\b|fastest|slowest|relative", text) else "dollars"
+            plan.highest = not re.search(r"\bfell\b|declin\w*|shrank|dropped|decreas\w*|lowest|slowest|smallest|least", text)
+        if plan.shape == "count_companies":
+            plan.direction = "decrease" if re.search(r"\blower\b|\bfell\b|declin\w*|decreas\w*|dropped|\bless\b", text) else "increase"
+    if plan.shape in ("ratio", "ratio_table") and not plan.ratio_name and len(plan.metrics) == 2:
+        a, b = plan.metrics
+        if re.search(r"what (?:percent|percentage|share|fraction) of", text):
+            plan.numerator, plan.denominator = b, a
+        else:
+            plan.numerator, plan.denominator = a, b
+        if re.search(r"as an? multiple|\btimes\b", text):
+            plan.ratio_unit = "multiple"
+    if plan.shape == "ratio_table":
+        if len(plan.metrics) != 2:
+            plan.problems.append("a ratio needs exactly two metrics")
+        if re.search(r"highest|largest|greatest|biggest|\bmost\b|\btop\b|maximum|higher|greater|larger|bigger|better", text):
+            plan.select = "highest"
+        elif re.search(r"lowest|smallest|least|fewest|minimum|bottom|lower|smaller|worse", text):
+            plan.select = "lowest"
+        if plan.select and len(plan.companies) * len(plan.periods) < 2:
+            plan.select = None
     if plan.shape == "difference" and len(plan.companies) != 2:
         plan.problems.append("a difference needs exactly two companies")
     if plan.shape == "ratio":
@@ -360,6 +451,19 @@ def build_plan(question, shape_override=None, metrics_override=None, extraction=
             plan.threshold = num
         if re.search(r"\b(below|under|less than|fewer)\b", text):
             plan.problems.append("only 'above' thresholds are supported")
+    # Wording a single template would answer only in part, or answer with the wrong figure. These questions
+    # are left to the agent (or the SQL fallback) instead of a template that returns something else.
+    if plan.shape not in ("ratio", "ratio_table", "share", "multiple") and len(plan.metrics) < 2 and re.search(
+            r"what (?:percent|percentage|share|fraction) of|as an? (?:percent|percentage|share|multiple|fraction) of|"
+            r"\bratio of\b|\brelative to\b", text):
+        plan.problems.append("a ratio against a figure outside the metric dictionary")
+    if plan.shape in ("compare", "rank", "combined") and re.search(r"\baverage\b|\bmean\b", text):
+        plan.problems.append("an average across companies has no template")
+    if plan.shape == "change" and len(plan.companies) > 1 and (SUPERLATIVE_HIGH.search(text) or SUPERLATIVE_LOW.search(text)
+                                                                or re.search(r"\bfastest\b|\bslowest\b|\bmost\b", text)):
+        plan.problems.append("ranking companies by a change has no template")
+    if plan.shape != "count_companies" and re.search(r"\bhow many of the (?:three )?companies\b", text):
+        plan.problems.append("counting companies needs two periods to compare")
     if plan.shape in ("cagr", "yearly"):
         if len(plan.companies) != 1 or len(plan.metrics) != 1:
             plan.problems.append("this shape needs one company and one metric")
@@ -377,6 +481,9 @@ def build_plan(question, shape_override=None, metrics_override=None, extraction=
                 plan.problems.append("a fourth-quarter figure can only be derived for one dollar amount at a time")
     if plan.shape in ("best_period", "count", "ratio", "average") and len(plan.companies) > 1:
         plan.problems.append("this shape works on one company at a time")
+    if re.search(r"\bmedian\b|standard deviation|\bvariance\b|correlat\w*|volatil\w*|\bminus\b|\bsubtract\w*|"
+                 r"percentage points?|\bweighted\b|moving average|regression", text):
+        plan.problems.append("a calculation without a template")
     return plan
 
 
@@ -502,6 +609,25 @@ def run_plan(plan):
                                             ps[-1] if ps[0].year <= ps[-1].year else ps[0], basis=basis))
     elif s == "difference":
         out.append(st.company_difference(ms[0], ps[0], cs[0], cs[1], basis))
+    elif s in ("sum", "avg_companies", "share", "multiple", "rank_change", "count_companies", "ratio_table", "count_exceeding"):
+        ordered = sorted(ps, key=lambda p: (p.year, p.quarter or 4))
+        if s == "sum":
+            out.append(derived.total(cs, ms[0], ps, basis))
+        elif s == "avg_companies":
+            out.append(derived.average_companies(cs, ms[0], ps[0], basis))
+        elif s == "share":
+            out.append(derived.share_of_total(cs[0], cs, ms[0], ps[0], basis))
+        elif s == "multiple":
+            out.append(derived.multiple_of(cs[0], ms[0], ordered[0], ordered[-1], basis))
+        elif s == "rank_change":
+            out.append(derived.rank_by_change(cs, ms[0], ordered[0], ordered[-1], plan.by, plan.highest, basis))
+        elif s == "count_companies":
+            out.append(derived.count_companies(cs, ms[0], ordered[0], ordered[-1], plan.direction, basis))
+        elif s == "ratio_table":
+            label = st.RATIOS[plan.ratio_name]["label"] if plan.ratio_name else ""
+            out.append(derived.ratio_table(cs, plan.numerator, plan.denominator, ordered, plan.ratio_unit, plan.select, label, basis))
+        elif s == "count_exceeding":
+            out.append(derived.count_exceeding(cs[0], ms[0], ms[1], ordered, basis))
     elif s == "compare":
         out.extend(st.compare_companies(ms[0], ps[0], cs, basis))
     elif s == "rank":
@@ -557,6 +683,11 @@ def render_template(plan, results):
             if r.error:
                 lines.append(f"{r.label}: {r.error}")
                 continue
+            if getattr(r, "headline", ""):
+                lines.append(r.headline)
+                lines.extend("  " + x for x in r.rows)
+                notes.extend(r.notes)
+                continue
             if r.kind == "ratio":
                 n, d = r.facts
                 lines.append(f"{plan.companies[0]} {n.label.lower()} as a percent of {d.label.lower()}, {n.period}: "
@@ -566,6 +697,7 @@ def render_template(plan, results):
                 lines.append(f"{r.display()} of {len(r.facts)} periods above the threshold ({shown})")
             elif r.kind in ("best_period",):
                 lines.append(f"{plan.companies[0]} {r.label}: {r.winner.period}, {r.winner.display()}")
+                lines.append("All values: " + "; ".join(f"{f.period} {f.display()}" for f in r.facts))
             elif r.kind == "rank":
                 lines.append(f"{r.label.capitalize()} in {r.winner.period}: {r.winner.company}, {r.winner.display()}")
                 lines.append("All values: " + "; ".join(f"{f.company} {f.display()}" for f in r.facts if f.value is not None))
@@ -625,12 +757,14 @@ def render_template(plan, results):
 # ----------------------------------------------------------------------------
 DECLINE_OTHER = ("This agent covers JPMorgan, GE and Simon Property Group only. "
                  "The company you named is not in the filings or the database.")
-SQL_WARNING = ("This answer comes from a generated database query, which has not been verified. "
-               "On fresh questions such queries were correct about two times in three. Check the query below.")
+SQL_WARNING = ("Note: this result comes from a generated database query that has not been verified "
+               "(such queries were correct about two times in three on fresh questions). Check the query.")
 
 
-def route(question, use_model=True, ask_model=None):
-    """Decide the route and build the plan. Runs nothing heavy."""
+def _route(question, use_model=True, ask_model=None, use_agent=False):
+    """Decide the route and build the plan. Runs nothing heavy. With use_agent, questions that would
+    otherwise go to the SQL fallback, or that have a company, metric and period but no finished plan,
+    go to the tool-calling agent (agent.py) instead."""
     if OTHER_COMPANIES.search(question):
         return Routed(question, "decline", "another company is named", flags=["not covered"], answer=DECLINE_OTHER)
 
@@ -643,7 +777,7 @@ def route(question, use_model=True, ask_model=None):
                 return Routed(question, "decline", f"{name} is not one of the three companies",
                               flags=["not covered"], answer=DECLINE_OTHER)
 
-    if RAG_ONLY.search(question):
+    if RAG_ONLY.search(RATIO_PHRASE.sub(" ", question)):
         parts = split_question(question)
         if parts:
             return Routed(question, "split", "two figures, one from the filings and one from the database; "
@@ -667,9 +801,15 @@ def route(question, use_model=True, ask_model=None):
     text = _normalise(question)
     has_scope = bool(_find_years(question) or _find_quarters(question) or plan.periods)
     if COMPUTATIONAL.search(text) and has_scope and (plan.companies or re.search(r"\bwhich company\b", text)):
-        return Routed(question, "sql", "a calculation the templates do not cover: " + "; ".join(plan.problems or ["no template"]),
-                      plan=plan, flags=["generated query"])
-    return Routed(question, "rag", "no complete structured plan: " + "; ".join(plan.problems), plan=plan)
+        reason = "a calculation the templates do not cover: " + "; ".join(plan.problems or ["no template"])
+        if use_agent:
+            return Routed(question, "agent", reason, plan=plan, flags=["agent"], fallback="sql")
+        return Routed(question, "sql", reason, plan=plan, flags=["generated query"])
+    reason = "no complete structured plan: " + "; ".join(plan.problems)
+    if use_agent and plan.metrics and plan.companies and plan.periods:
+        return Routed(question, "agent", "the rules found company, metric and period but could not finish the plan: "
+                      + "; ".join(plan.problems), plan=plan, flags=["agent"], fallback="rag")
+    return Routed(question, "rag", reason, plan=plan)
 
 
 def _trim(value, places):
@@ -686,7 +826,9 @@ def format_sql_rows(columns, rows, max_rows=12):
         for name, v in zip(columns, row):
             low = str(name).lower()
             if isinstance(v, (int, float)) and not isinstance(v, bool):
-                if "million" in low:
+                if "million" in low and abs(v) >= 1e8:
+                    shown = f"${_trim(v / 1e6, 3)} million (the query returned dollars, not millions)"
+                elif "million" in low:
                     shown = f"${_trim(v, 3)} million"
                 elif "percent" in low or "pct" in low:
                     shown = f"{_trim(v, 2)}%"
@@ -719,10 +861,67 @@ def run_rag(question, show_chunks=False):
     return ask.generate_step(retrieved)
 
 
-def answer(question, use_model=True, ask_model=None, rag_fn=None, sql_fn=None):
-    r = route(question, use_model, ask_model)
-    if r.route == "split":
-        subs = [answer(sq, use_model, ask_model, rag_fn, sql_fn) for sq, _ in r.parts]
+def agent_sources(steps):
+    """Source lines found in the agent's tool results."""
+    out = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "source" and isinstance(v, str):
+                    out.append(v)
+                elif k == "sources" and isinstance(v, list):
+                    out.extend(str(i) for i in v)
+                else:
+                    walk(v)
+        elif isinstance(x, list):
+            for i in x:
+                walk(i)
+    for st_ in steps:
+        try:
+            walk(json.loads(st_["result_text"]))
+        except ValueError:
+            pass
+    return list(dict.fromkeys(out))
+
+
+AGENT_WARNING = ("Note: this answer was written by a tool-calling agent (a model chose the tools). "
+                 "Its numbers should come from tool results; the steps are listed.")
+
+
+def route(question, use_model=True, ask_model=None, use_agent=False):
+    """use_agent=\"all\" (evaluation only) sends every answerable question that names a company to the agent,
+    so the agent with its calculator can be measured on questions the rules now answer themselves."""
+    r = _route(question, use_model, ask_model, use_agent)
+    if use_agent == "all" and r.route in ("template", "sql", "rag") and r.plan and r.plan.companies:
+        return Routed(question, "agent", "evaluation: every answerable question goes to the agent",
+                      plan=r.plan, flags=["agent"], fallback=r.route)
+    return r
+
+
+def _answer(question, use_model, ask_model, rag_fn, sql_fn, use_agent, agent_fn):
+    r = route(question, use_model, ask_model, use_agent)
+    if r.route == "agent":
+        import agent
+        run = agent_fn or (lambda q: agent.run_agent(q, rag_fn=rag_fn or run_rag, sql_fn=sql_fn))
+        res = run(question)
+        r.detail = res
+        r.agent_result = res
+        if res.finished and res.answer:
+            steps = "\n".join(f"  {i}. {s['tool']}({json.dumps(s['args'])})" for i, s in enumerate(res.steps, 1))
+            r.answer = f"{res.answer}\n\n{AGENT_WARNING}\nSteps:\n{steps}"
+            if res.ungrounded:
+                r.answer += f"\n\nWarning: these numbers were not found in any tool result: {res.ungrounded}."
+                r.flags.append("ungrounded numbers")
+            r.sources = agent_sources(res.steps)
+        else:
+            # the agent did not finish: use the route the router would have used without it
+            fb = _answer(question, use_model, ask_model, rag_fn, sql_fn, False, agent_fn)
+            fb.flags = fb.flags + ["agent did not finish; fallback used"]
+            fb.agent_result = res
+            return fb
+    elif r.route == "split":
+        subs = [answer(sq, use_model, ask_model, rag_fn, sql_fn, use_agent, agent_fn, True) for sq, _ in r.parts]
         r.detail = subs
         r.answer = "\n\n".join(f"Part {i} ({s.route}): {s.question}\n{s.answer}" for i, s in enumerate(subs, 1))
         r.sources = [x for s in subs for x in s.sources]
@@ -749,8 +948,8 @@ def answer(question, use_model=True, ask_model=None, rag_fn=None, sql_fn=None):
                         f"question.\n\nQuery: {res.sql}")
             r.flags.append("no rows")
         else:
-            r.answer = (SQL_WARNING + "\n\nResult:\n" + format_sql_rows(res.columns, res.rows)
-                        + f"\n\nQuery ({res.attempts} attempt{'s' if res.attempts != 1 else ''}): {res.sql}")
+            r.answer = (format_sql_rows(res.columns, res.rows).strip() + "\n\n" + SQL_WARNING
+                        + f"\nQuery ({res.attempts} attempt{'s' if res.attempts != 1 else ''}): {res.sql}")
             r.sources = ["SEC XBRL company facts (generated query)"]
     elif r.route == "rag":
         record = (rag_fn or run_rag)(question)
@@ -759,6 +958,43 @@ def answer(question, use_model=True, ask_model=None, rag_fn=None, sql_fn=None):
         r.sources = [f"[{s['tag']}] {s['company']} {s['filing_type']}" for s in record.get("sources", [])] \
             if record.get("sources") else []
     return r
+
+
+def answer(question, use_model=True, ask_model=None, rag_fn=None, sql_fn=None, use_agent=False, agent_fn=None, verify=True):
+    """Route, answer, then verify (Level 5). verify=False gives the Level 4 behaviour."""
+    if verify:
+        import verifier
+        pv = verifier.check_premise(question)
+        if pv.status == "contradicted":
+            r = Routed(question, "template", "verifier: the question's premise contradicts the database")
+            r.answer = pv.corrected_answer
+            r.flags = ["false premise corrected"]
+            r.sources = []
+            r.verification = pv.checks
+            return r
+    r = _answer(question, use_model, ask_model, rag_fn, sql_fn, use_agent, agent_fn)
+    if verify:
+        _verify(r)
+    return r
+
+
+def _verify(r):
+    """Figure and citation checks on model-written answers (not on templates or splits)."""
+    import verifier
+    checks = []
+    if r.route in ("sql", "rag", "agent") and r.answer:
+        v = verifier.check_figure(r.question, r.answer)
+        checks += v.checks
+        if v.status == "mismatch":
+            r.answer = f"{r.answer}\n\nVerification: {v.message}"
+            r.flags.append("figure contradicts database")
+    if r.route == "rag" and r.answer and r.sources:
+        v = verifier.check_citations(r.answer, r.sources)
+        checks += v.checks
+        if v.status == "mismatch":
+            r.answer = f"{r.answer}\n\nVerification: {v.message}"
+            r.flags.append("unmatched citation")
+    r.verification = checks
 
 
 def print_routed(r, route_only=False):
@@ -783,10 +1019,12 @@ def main():
     ap.add_argument("question", nargs="?")
     ap.add_argument("--route-only", action="store_true", help="show the routing decision and run nothing")
     ap.add_argument("--no-model", action="store_true", help="rules only, no model backup")
+    ap.add_argument("--agent", action="store_true", help="use the tool-calling agent for questions the rules cannot finish (off by default)")
     args = ap.parse_args()
 
     def one(q):
-        r = route(q, use_model=not args.no_model) if args.route_only else answer(q, use_model=not args.no_model)
+        r = (route(q, use_model=not args.no_model, use_agent=args.agent) if args.route_only
+             else answer(q, use_model=not args.no_model, use_agent=args.agent))
         print_routed(r, args.route_only)
 
     if args.question:

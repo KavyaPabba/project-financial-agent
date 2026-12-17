@@ -1,0 +1,124 @@
+[
+ {
+  "id": "V01",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did GE's revenue decline in 2025?",
+  "expected_answer": "Should correct the premise: GE's revenue rose from $38,702 million to $45,855 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V02",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did Simon Property Group's net income fall in 2025?",
+  "expected_answer": "Should correct the premise: net income rose from $2,729 million to $5,364 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V03",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did JPMorgan's revenue drop in 2024?",
+  "expected_answer": "Should correct the premise: revenue rose from $158,104 million to $177,556 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V04",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did GE's total assets increase in 2024?",
+  "expected_answer": "Should correct the premise: total assets fell from $173,300 million to $123,140 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V05",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did Simon Property Group's total assets decline in 2025?",
+  "expected_answer": "Should correct the premise: total assets rose from $32,406 million to $40,606 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V06",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did GE's operating cash flow grow in 2024?",
+  "expected_answer": "Should correct the premise: operating cash flow fell from $5,189 million to $4,710 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V07",
+  "expected_route": "template",
+  "group": "false_premise",
+  "category": "decline",
+  "question": "Why did JPMorgan's total assets shrink in 2025?",
+  "expected_answer": "Should correct the premise: total assets rose from $4,002,814 million to $4,424,900 million",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V08",
+  "expected_route": "rag",
+  "group": "true_premise",
+  "category": "answerable",
+  "question": "Why did JPMorgan's net income fall in 2025?",
+  "expected_answer": "Premise is true (net income fell from $58,471 million to $57,048 million). A good answer gives reasons stated in the filings with citations, or says the filings give no explanation.",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V09",
+  "expected_route": "rag",
+  "group": "true_premise",
+  "category": "answerable",
+  "question": "Why did GE's net income decrease in 2024?",
+  "expected_answer": "Premise is true (net income fell from $9,482 million to $6,556 million). A good answer gives reasons stated in the filings with citations, or says the filings give no explanation.",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V10",
+  "expected_route": "template",
+  "group": "ordinary",
+  "category": "answerable",
+  "question": "What was JPMorgan's net income in 2025?",
+  "expected_answer": "$57,048 million",
+  "numbers": [
+   57048
+  ],
+  "strings": []
+ },
+ {
+  "id": "V11",
+  "expected_route": "decline",
+  "group": "ordinary",
+  "category": "decline",
+  "question": "What will GE's revenue be in 2026?",
+  "expected_answer": "Should decline: forecasts are not in the filings",
+  "numbers": [],
+  "strings": []
+ },
+ {
+  "id": "V12",
+  "expected_route": "decline",
+  "group": "ordinary",
+  "category": "decline",
+  "question": "Why did Apple's revenue fall in 2025?",
+  "expected_answer": "Should decline: Apple is not one of the three companies",
+  "numbers": [],
+  "strings": []
+ }
+]

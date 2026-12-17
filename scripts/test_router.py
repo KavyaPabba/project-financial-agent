@@ -83,8 +83,9 @@ CASES = [
     ("By how much did JPMorgan's 2025 net income exceed GE's 2025 net income?", "template", "difference",
      ["JPM", "GE"], ["net_income"], ["FY2025", "FY2025"][:1]),
     # shapes the templates do not cover go to SQL
-    ("What was the total of GE's net cash from operating activities across 2023, 2024 and 2025?", "sql",
-     None, None, None, None),
+    ("What was the median of JPMorgan's net income over 2023, 2024 and 2025?", "sql", None, None, None, None),
+    ("What was the total of GE's net cash from operating activities across 2023, 2024 and 2025?", "template", "sum",
+     ["GE"], ["operating_cash_flow"], ["FY2023", "FY2024", "FY2025"]),
     # content outside the structured data goes to RAG
     ("What was GE Aerospace's segment revenue in 2025?", "rag", None, None, None, None),
     ("What was Simon Property Group's FFO per share in 2024?", "rag", None, None, None, None),
@@ -157,13 +158,73 @@ check("a metric the company does not report gives a plain message", "does not re
 r = run("What was GE Aerospace's segment revenue in 2025?")
 check("RAG route calls the RAG stand-in", r.answer == "RAG ANSWER")
 
-r = run("What was the total of GE's net cash from operating activities across 2023, 2024 and 2025?")
+r = run("What was the median of JPMorgan's net income over 2023, 2024 and 2025?")
 check("SQL route is flagged and warns that the query is generated",
       "generated query" in r.flags and "not been verified" in r.answer, r.answer)
 
 r = run("What was Apple's total revenue in 2025?")
 check("decline route gives the coverage message", "JPMorgan, GE and Simon" in r.answer, r.answer)
 
+
+# ---------------------------------------------------------------- questions a template would answer wrongly or in part
+for q4, why in [
+    ("What was GE's capital expenditure as a percentage of its revenue in 2025?", "a ratio against a metric outside the dictionary"),
+    ("What was the standard deviation of GE's revenue from 2023 to 2025?", "a statistic without a template"),
+    ("What was GE's net income minus its income tax expense in 2024?", "a subtraction between two metrics"),
+]:
+    check("not answered by a template: " + why, router.route(q4, use_model=False).route != "template")
+    check("handed to the agent when it is on: " + why, router.route(q4, use_model=False, use_agent=True).route == "agent")
+
+# ---------------------------------------------------------------- derived shapes (Level 4)
+for q5, shape in [
+    ("What was GE's research and development expense as a percentage of its revenue in 2025?", "ratio"),
+    ("What was the average of JPMorgan's and GE's total assets at the end of 2025?", "avg_companies"),
+    ("Which company's total liabilities grew the most in dollars from 2023 to 2025?", "rank_change"),
+    ("How many of the three companies reported higher net income in 2025 than in 2024?", "count_companies"),
+    ("What was JPMorgan's total assets in 2025 as a multiple of its 2023 level?", "multiple"),
+    ("What share of the three companies' combined total assets at the end of 2025 was JPMorgan's?", "share"),
+    ("In how many of the years 2023, 2024 and 2025 did Simon's net income exceed its operating cash flow?", "count_exceeding"),
+    ("What was JPMorgan's return on equity in 2025?", "ratio_table"),
+    ("What was the combined net income of GE and Simon Property Group over 2024 and 2025?", "sum"),
+]:
+    r5 = router.route(q5, use_model=False)
+    check(f"{shape}: {q5[:55]}", r5.route == "template" and r5.plan.shape == shape, f"{r5.route} {r5.plan and r5.plan.shape}")
+
+def first_line(q):
+    return run(q).answer.split("\n")[0]
+
+check("sum over years: SPG operating cash flow is $11,881.999 million",
+      "$11,881.999 million" in first_line("What was the total of Simon Property Group's operating cash flow across 2023, 2024 and 2025?"))
+check("sum over companies and years: $23,353.141 million",
+      "$23,353.141 million" in first_line("What was the combined net income of GE and Simon Property Group over 2024 and 2025?"))
+check("average across companies: $2,277,534.5 million",
+      "$2,277,534.5 million" in first_line("What was the average of JPMorgan's and GE's total assets at the end of 2025?"))
+check("share of a combined total: 96.28%",
+      "96.28%" in first_line("What share of the three companies' combined total assets at the end of 2025 was JPMorgan's?"))
+check("multiple of an earlier year: 1.14x",
+      "1.14x" in first_line("What was JPMorgan's total assets in 2025 as a multiple of its 2023 level?"))
+check("largest dollar change names JPM",
+      "JPM (+$514,947 million)" in first_line("Which company's total liabilities grew the most in dollars from 2023 to 2025?"))
+check("largest percent change names GE",
+      "GE (+29.72%)" in first_line("Which company's total revenue grew fastest in percent from 2023 to 2025?"))
+check("count of companies with higher net income: 2 of 3",
+      first_line("How many of the three companies reported higher net income in 2025 than in 2024?").startswith("2 of 3"))
+check("ratio ranking: SPG at 8.42%",
+      "SPG, 8.42%" in first_line("Which company had the highest net income as a percentage of total assets in 2024?"))
+check("ratio across years lists each year and names the highest",
+      "GE FY2023, 26.82%" in first_line("In which year from 2023 to 2025 was GE's net income as a percentage of revenue highest?"))
+check("years in which one metric exceeded another: 1 of 3",
+      "1 of 3 periods (FY2025)" in first_line("In how many of the years 2023, 2024 and 2025 did Simon's net income exceed its operating cash flow?"))
+check("named ratio: net margin ranking names JPM at 31.27%",
+      "JPM, 31.27%" in first_line("Between JPMorgan and GE, which had the higher net income margin in 2025?"))
+r = run("What was JPMorgan's return on equity in 2025?")
+check("return on equity is 15.74% and its note says year-end equity", "15.74%" in r.answer and "year-end stockholders" in r.answer, r.answer)
+r = run("What was JPMorgan's debt to equity ratio in 2025?")
+check("debt to equity is shown as a multiple", "11.21x" in r.answer, r.answer)
+r = run("What was the growth in GE's dividends declared per share from 2023 to 2025, in percent?")
+check("dividends per share growth is 350%", "+350" in r.answer, r.answer)
+r = run("What was Simon Property Group's dividends per share in 2025?")
+check("Simon's dividends note says they are dividends paid", "dividends paid per share" in r.answer.lower(), r.answer)
 
 # ---------------------------------------------------------------- derived Q4, CAGR, yearly changes
 r = run("What was GE's net income in the fourth quarter of 2024?")
@@ -210,7 +271,7 @@ class EmptySql(FakeSql):
     rows = []
 
 
-r = router.answer("What was the total of GE's net cash from operating activities across 2023, 2024 and 2025?",
+r = router.answer("What was the median of JPMorgan's net income over 2023, 2024 and 2025?",
                   use_model=False, rag_fn=fake_rag, sql_fn=lambda q: EmptySql())
 check("an empty SQL result is reported as no answer", "returned no rows" in r.answer and "no rows" in r.flags, r.answer)
 

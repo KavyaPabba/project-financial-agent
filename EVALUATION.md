@@ -1,5 +1,7 @@
 # Level 1 Evaluation: Financial Intelligence Agent
 
+This file covers Level 1. Results for Levels 2 to 5 are in `TECHNICAL_DOCUMENTATION.md` (sections 23, 30, 31 and 32).
+
 > This file is the first Level 1 evaluation write-up. The final Level 1 results and the Level 2 evaluation (60 questions across two sets) are in `TECHNICAL_DOCUMENTATION.md`, sections 10 and 22 to 23.
 
 This is the Stage 6 write-up for Level 1 (basic RAG, no agent). It reports how the system performed on 34 hand-graded questions, what went wrong in every miss, and what the results say about where to improve next.

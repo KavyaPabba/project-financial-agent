@@ -533,3 +533,123 @@ python3 scripts/run_level2_eval.py --sheet data/eval/level2_hard_grading.xlsx --
 ## 28. Summary (Levels 1 and 2)
 
 Level 1 is a locally run RAG system over 36 real filings that answers lookups and table questions well and declines what it cannot answer, but is weak at comparing figures across periods. Level 2 adds a SQLite database of the SEC's structured data, 13 question shapes with deterministic query templates in which all arithmetic is done in code, a guarded model-written SQL fallback that is correct about two times in three and is labelled as unverified, and a rule-based router with a constrained model backup that sends each question to the right route, splits mixed questions and declines what it should. On 60 hand-graded questions the system passes 28 of 30 (30 of 30 after fixes) on the first set and 18 of 30 (27 of 30 after fixes) on the harder set. The three remaining failures are a SQL fallback that guesses concept names, a split that loses context, and a generator that accepts a false premise. The last needs the Level 5 verifier, and the first two are candidates for further templates and a smarter split. The measured result is less a single accuracy number than a change in how the system fails: arithmetic is now exact and traceable, and the failures that remain are visible ones.
+
+
+# Part 3: Levels 3, 4 and 5, agent, calculator and verifier
+
+## 29. Goal and approach
+
+Level 2 left three visible weaknesses: questions that needed a calculation no template covered went to a model-written SQL query that was correct about two times in three, cross-period and cross-company arithmetic was limited to the templates, and false premises were accepted by the answer generator. Part 3 addresses them in order. Level 3 tests whether a tool-calling language model can handle the questions the rules cannot. Level 4 moves every calculation into exact code. Level 5 adds checks that run around each answer.
+
+All three levels were evaluated with the same method as before: fresh questions, strict hand grading (only Correct or Correct refusal passes), a run before and a run after each change, and failures reported with their causes.
+
+## 30. Level 3: the tool-calling agent
+
+`agent.py` gives a local model (Llama 3.1 8B through Ollama) a set of tools and lets it choose which to call, up to six calls per question. The tools wrap the Level 2 functions: `get_metric`, `metric_series`, `metric_change`, `metric_ratio`, `compare_companies`, `search_filings` (the RAG pipeline) and `sql_query` (the guarded SQL fallback). The loop stops on a repeated failing call, treats a raw JSON final answer as unfinished, and checks that every number in the final answer appears in a tool result. When the agent does not finish, the router falls back to the route it would have used without the agent.
+
+The router hands a question to the agent only when it would otherwise use the SQL fallback, or when it found a company, metric and period but no complete plan. The agent is off by default and is switched on with `--agent`.
+
+### 30.1 Result
+
+The set has 20 questions (A01 to A20). Sixteen of them were routed to the agent. A first run exposed a bug in the tool layer (list arguments sent as text) and was used for diagnosis only, not graded.
+
+| Version | Passed |
+|---|---|
+| Level 2 baseline (SQL fallback) on the 16 agent-routed questions | 8 of 16 |
+| Level 3 agent on the same 16 | 4 of 16 |
+| Level 3 agent on all 20 | 5 of 20 |
+
+The agent did worse than the baseline. The causes were specific: the 8B model did arithmetic and comparisons itself and often got them wrong, it sent malformed tool arguments, individual calls took from one to thirty minutes on a local CPU setup, and many answers were hard to read because they carried queries and boilerplate. The decision was not to tune the agent further but to remove the part it was worst at, which is arithmetic. That is Level 4.
+
+## 31. Level 4: the calculator
+
+`calculator.py` does exact decimal arithmetic for addition, averages, differences, percent change, ratio as a percent, multiples, shares of a total, compound annual growth rate, counts above a threshold or another series, and ranking. Every result carries its formula and unit.
+
+`derived.py` builds on it for calculations over several companies or periods: totals, averages across companies, a company's share of a combined total, multiples of an earlier period, ranking companies by change (dollars or percent), counting companies whose figure rose or fell, ratios across companies or years, and counting the periods in which one metric exceeded another.
+
+Four named ratios are defined in `structured_tools.RATIOS` with their formula and a note: net margin (net income over revenue), return on equity (net income over year-end equity), return on assets (net income over year-end assets) and debt to equity (total liabilities over equity, shown as a multiple). Two metrics were added (dividends per share, and research and development for GE), giving 17.
+
+The router has new question shapes for these (sum, average across companies, share, multiple, rank by change, count of companies, ratio table, count of periods exceeding), and a guard that declines or hands over questions needing a calculation with no template (median, standard deviation, variance, correlation, weighted averages and similar). The calculator is also available to the agent as a `calculate` tool that takes numbers directly.
+
+### 31.1 Results
+
+| Version | Passed (Set 3, 20 questions) |
+|---|---|
+| Level 3 agent, no calculator | 5 of 20 |
+| Level 3 agent with the `calculate` tool | 13 of 20 |
+| Level 4 rules and calculator | 19 of 20 |
+
+For the agent with the calculator, 3 of the 13 passes came from the router's fallback after the agent failed to finish, and one (A20) came from the Level 5 verifier. The agent itself finished and was correct on 9. Remaining agent failures: a tool name passed into `calculate` instead of numbers (A04, A13), a question that should have been refused (A19), and run times from 40 seconds to 45 minutes per question. The "ungrounded numbers" warning also fires on correct answers when numbers pass through the calculator, so it is noisy.
+
+The rules and calculator pass 19 of 20 (18 Correct and 1 Correct refusal). The rules were written after the 20 questions were seen, so this score is tuned and is not a measure of performance on new questions. As a regression check, only 5 of 132 routes from the earlier sets changed (from SQL fallback to a template) and the new answers are correct.
+
+## 32. Level 5: the verifier
+
+`verifier.py` is rule-based, with no model, so it is fast and repeatable. It runs inside `router.answer` and does three checks.
+
+1. Premise check, before answering. A question that asks "why" and assumes a direction (fell, rose, grew, declined and similar) for one company, one metric and one period is compared with the database. If the direction is wrong, the question is answered with the correct change and both values, and the filings search is not used.
+2. Figure check, after answering. For a question about a single value, a figure in a model-written answer (SQL fallback, agent or filings search) is compared with the database value, in millions or billions. A mismatch adds a visible correction.
+3. Citation check. Every `[n]` tag in a filings answer must match a source that was retrieved.
+
+Template answers are not re-checked: they are computed from the database by the calculator and carry their own sources. The check can be turned off for evaluation (`--verify off`).
+
+### 32.1 Results
+
+The Level 5 set has 12 questions: 7 with a false premise, 2 with a true premise, and 3 ordinary or declined.
+
+| Run | Passed |
+|---|---|
+| Verifier off (Level 4 behaviour) | 7 of 12 |
+| Verifier on | 10 of 12 |
+
+All 7 false-premise questions are corrected with the verifier on. Three of them (V02, V04 and V06) were answered with an invented explanation without it. The two misses are the true-premise questions V08 and V09, where the filings search wrote explanations containing unrelated figures (for example "$4.5 billion" for JPMorgan's 2025 net income, which was $57,048 million). The figure check does not apply to open "why" answers, so the verifier does not catch them. The false-premise questions were written after the verifier was built, so the 7 of 7 reflects design for those cases. The previous failures X27 (Level 2 hard set) and A20 (Set 3) are both now handled.
+
+## 33. Limitations of Levels 3 to 5
+
+- The 8B agent is slow and unreliable even with a calculator, so it is optional and not part of the default path.
+- The rule-based router and verifier cover the 17 metrics and the question shapes listed above. Questions outside them go to the filings search, whose long explanations are not verified.
+- The verifier checks direction and single figures. It does not check the reasoning or every number inside a long filings answer (V08, V09).
+- Median, standard deviation and similar statistics are declined or sent to the unverified SQL fallback.
+- Question sets are small (20, 20 and 12 questions), and the Level 4 and 5 sets were seen when the rules were written, so those scores are indicative.
+
+## 34. Tests
+
+| Script | Checks | Covers |
+|---|---|---|
+| `test_calculator.py` | 30 | Exact arithmetic, every operation, errors |
+| `test_structured_tools.py` | 38 | Templates, restatements, periods |
+| `test_sql_guardrails.py` | 53 | SQL safety and repair loop |
+| `test_router.py` | 116 | Routing, plans, derived shapes, named ratios, guards, answers |
+| `test_agent.py` | 59 | Tools including `calculate`, parsing, grounding, loop, handoff |
+| `test_verifier.py` | 19 | Premise, figure and citation checks, hook in the router |
+| `check_xbrl_db.py` | 17 | Database against known figures |
+
+None needs Docker or a language model.
+
+## 35. Running Levels 3 to 5
+
+```
+python3 scripts/router.py "Which company had the highest net income as a percentage of total assets in 2024?"
+python3 scripts/router.py --agent "..."                  # let the agent take questions the rules cannot finish
+python3 scripts/verifier.py "Why did Simon Property Group's net income fall in 2025?"
+python3 scripts/run_level2_eval.py --phase live --agent off --verify on --questions data/eval/level5_questions.json --out data/eval/level5_results_on.jsonl
+python3 scripts/run_level2_eval.py --phase live --agent all --questions data/eval/level3_questions.json --out data/eval/level4_results_agent_calc.jsonl
+```
+
+`--agent all` sends every answerable question to the agent, for evaluation only. `--verify off` gives the Level 4 behaviour.
+
+## 36. Repository layout (Part 3)
+
+| Path | Contents |
+|---|---|
+| `scripts/agent.py` | Tool-calling agent and its tools |
+| `scripts/calculator.py`, `derived.py` | Exact arithmetic and derived calculations |
+| `scripts/verifier.py` | Premise, figure and citation checks |
+| `scripts/test_calculator.py`, `test_agent.py`, `test_verifier.py` | Tests |
+| `data/eval/level3_*` | Set 3 questions, baseline and agent results and grading sheets |
+| `data/eval/level4_*` | Rules and agent-with-calculator results and grading sheets |
+| `data/eval/level5_*` | Level 5 questions, results with the verifier off and on, grading sheets |
+
+## 37. Summary (Levels 1 to 5)
+
+The system answers questions about three companies from 36 filings and the SEC's structured data. Facts and arithmetic come from the database and exact code, descriptive questions come from retrieval over the filings, and a verifier checks premises, single figures and citations. The measured story is a chain of honest comparisons. A model-driven agent was worse than a plain SQL fallback (4 of 16 against 8 of 16). Giving the arithmetic to code lifted the same agent to 13 of 20, and answering with rules and the calculator reaches 19 of 20, though that score is tuned to the set. The verifier raised the false-premise set from 7 of 12 to 10 of 12. What remains weak is open-ended explanation from the filings, where a local 7B model sometimes writes unrelated figures, and that part is reported rather than hidden.

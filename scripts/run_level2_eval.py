@@ -113,19 +113,24 @@ def fill(rec, routed):
         rec["refused"] = d.get("refused")
         rec["rag_checks"] = {"invalid_tags": d.get("invalid_tags"), "ungrounded_numbers": d.get("ungrounded_numbers"),
                              "cited_tags": d.get("cited_tags")}
+    ar = getattr(routed, "agent_result", None)
+    if ar is not None and hasattr(ar, "steps"):
+        rec.update({"agent_steps": [{"tool": x["tool"], "args": x["args"], "result": x["result_text"][:600]} for x in ar.steps],
+                    "agent_finished": ar.finished, "agent_error": ar.error, "ungrounded": ar.ungrounded,
+                    "agent_answer": ar.answer})
     if routed.route == "sql" and d is not None:
         rec.update({"sql": d.sql, "rows": [list(r) for r in d.rows[:20]], "columns": d.columns,
                     "attempts": d.attempts, "sql_declined": d.declined, "sql_failure": d.reason})
     return rec
 
 
-def process(q, rag_fn, sql_fn):
+def process(q, rag_fn, sql_fn, use_agent=False, verify=True):
     """Run one question. rag_fn and sql_fn may raise Pending to defer the work."""
-    routed = router.route(q["question"], use_model=True)
+    routed = router.route(q["question"], use_model=True, use_agent=use_agent)
     rec = base_record(q, routed)
     t = time.time()
     try:
-        routed = router.answer(q["question"], use_model=True, rag_fn=rag_fn, sql_fn=sql_fn)
+        routed = router.answer(q["question"], use_model=True, rag_fn=rag_fn, sql_fn=sql_fn, use_agent=use_agent, verify=verify)
     except Pending as p:
         rec.update({"status": "pending", "answer": None, "sources": [], "flags": routed.flags,
                     "retrieved": p.payload})
@@ -225,6 +230,32 @@ def phase_finish(questions, done, args):
         print(f"[{n}/{len(todo)}] {k} ({rec['route']}) done in {rec.get('seconds')}s")
 
 
+def phase_live(questions, done, args):
+    """Everything in one process: needed when the agent runs, because the agent decides
+    during the run whether to search the filings. Needs Ollama (llama3.1:8b, and mistral
+    if the filings are searched) and Qdrant (only if the filings are searched)."""
+    import sql_agent
+    order = [q["id"] for q in questions]
+    todo = [q for q in questions if (q["id"] not in done or q["id"] in args.redo)
+            and (not args.only or q["id"] in args.only)]
+    use_agent = {"on": True, "off": False, "all": "all"}[args.agent]
+    print(f"Live run, agent {args.agent}: {len(todo)} questions.")
+    for n, q in enumerate(todo, 1):
+        try:
+            rec = process(q, router.run_rag, sql_agent.answer_with_sql, use_agent=use_agent, verify=args.verify == "on")
+        except Exception as e:      # Ollama or Qdrant stopped: saved results stay, run again to continue
+            print(f"\nStopped at {q['id']}: {type(e).__name__}: {str(e)[:160]}")
+            if isinstance(e, (ConnectionError, OSError)):
+                print("Check that Ollama (and Docker, for the filings search) is running, then run the same command again.")
+            else:
+                print("This looks like a code problem, not a service problem. Send me this message.")
+            break
+        done[q["id"]] = rec
+        save(args.out, done, order)
+        steps = len(rec.get("agent_steps") or [])
+        print(f"[{n}/{len(todo)}] {q['id']} -> {rec['route']:8} {rec.get('seconds')}s" + (f", {steps} tool calls" if steps else ""))
+
+
 # ----------------------------------------------------------------------------
 # Summary and grading sheet
 # ----------------------------------------------------------------------------
@@ -271,6 +302,10 @@ def write_sheet(path, questions, done):
         src = "\n".join(r.get("sources") or [])
         if r.get("sql"):
             src += "\nSQL: " + r["sql"]
+        for i, stp in enumerate(r.get("agent_steps") or [], 1):
+            src += f"\nStep {i}: {stp['tool']}({json.dumps(stp['args'])})"
+        if r.get("ungrounded"):
+            src += f"\nNumbers not found in tool results: {r['ungrounded']}"
         auto = r["auto_label"] + (f" (missing {r['missing']})" if r.get("missing") else "")
         ws.append([q["id"], q["expected_route"], r["route"] + ("" if r["route_ok"] else "  (differs)"), q["question"],
                    q["expected_answer"], r.get("answer") or "(pending)", src, auto, "", ""])
@@ -289,7 +324,10 @@ def write_sheet(path, questions, done):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["prepare", "finish", "both"], default=None)
+    ap.add_argument("--phase", choices=["prepare", "finish", "both", "live"], default=None)
+    ap.add_argument("--agent", choices=["on", "off", "all"], default="off", help="live phase only: agent on for questions the rules cannot finish, off for the router alone, all to send every question to the agent")
+    ap.add_argument("--verify", choices=["on", "off"], default="on", help="Level 5 verifier on (default) or off (Level 4 behaviour)")
+    ap.add_argument("--only", nargs="*", default=[], help="live phase only: run just these question ids")
     ap.add_argument("--questions", default=QUESTIONS)
     ap.add_argument("--out", default=RESULTS)
     ap.add_argument("--redo", nargs="*", default=[])
@@ -302,6 +340,12 @@ def main():
         write_sheet(args.sheet, questions, done)
         return
     phase = args.phase or "both"
+    if phase == "live":
+        phase_live(questions, done, args)
+        label_all(questions, done)
+        save(args.out, done, [q["id"] for q in questions])
+        summary(questions, done)
+        return
     if phase in ("prepare", "both"):
         phase_prepare(questions, done, args)
     if phase in ("finish", "both"):

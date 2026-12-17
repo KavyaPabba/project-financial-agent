@@ -141,6 +141,20 @@ METRICS = {
         "concepts": {"JPM": ["ProvisionForLoanLeaseAndOtherLosses"]},
         "note": {},
     },
+    "dividends_per_share": {
+        "label": "Dividends per common share", "kind": "duration", "unit": "USD/shares",
+        "aliases": ["dividends per share", "dividend per share", "dividends declared per share", "dividends declared",
+                    "dividends"],
+        "concepts": {"JPM": ["CommonStockDividendsPerShareDeclared"], "GE": ["CommonStockDividendsPerShareDeclared"],
+                     "SPG": ["CommonStockDividendsPerShareCashPaid"]},
+        "note": {"SPG": "Dividends paid per share (Simon does not tag dividends declared per share)."},
+    },
+    "research_and_development": {
+        "label": "Research and development expense", "kind": "duration", "unit": "USD",
+        "aliases": ["research and development expense", "research and development", "r&d expense", "r&d"],
+        "concepts": {"GE": ["ResearchAndDevelopmentExpense"]},
+        "note": {},
+    },
     "income_tax_expense": {
         "label": "Income tax expense", "kind": "duration", "unit": "USD",
         "aliases": ["income tax expense", "income taxes", "tax expense"],
@@ -150,6 +164,31 @@ METRICS = {
 }
 
 COMPANIES = {"JPM", "GE", "SPG"}
+
+# Named financial ratios, each a numerator metric over a denominator metric.
+#   unit "percent" is shown as a percentage, "multiple" as a number of times.
+RATIOS = {
+    "net_margin": {
+        "label": "Net margin", "num": "net_income", "den": "revenue", "unit": "percent",
+        "aliases": ["net income margin", "net profit margin", "net margin", "profit margin"],
+        "note": "Net income divided by total revenue for the same period.",
+    },
+    "return_on_equity": {
+        "label": "Return on equity", "num": "net_income", "den": "stockholders_equity", "unit": "percent",
+        "aliases": ["return on stockholders equity", "return on shareholders equity", "return on equity", "roe"],
+        "note": "Net income divided by year-end stockholders' equity, not an average over the year.",
+    },
+    "return_on_assets": {
+        "label": "Return on assets", "num": "net_income", "den": "total_assets", "unit": "percent",
+        "aliases": ["return on assets", "roa"],
+        "note": "Net income divided by year-end total assets, not an average over the year.",
+    },
+    "debt_to_equity": {
+        "label": "Debt to equity", "num": "total_liabilities", "den": "stockholders_equity", "unit": "multiple",
+        "aliases": ["debt-to-equity", "debt to equity", "liabilities to equity"],
+        "note": "Total liabilities (all of them, not only borrowings) divided by stockholders' equity.",
+    },
+}
 
 
 # ----------------------------------------------------------------------------
@@ -378,10 +417,14 @@ class Aggregate:
     winner: Optional[Fact] = None       # for best_period and rank_companies
     error: Optional[str] = None
     notes: list = field(default_factory=list)
+    headline: str = ""                  # for derived calculations (derived.py): the one-line answer
+    rows: list = field(default_factory=list)   # for derived calculations: detail lines
 
     def display(self):
         if self.value is None:
             return "n/a"
+        if self.unit == "multiple":
+            return f"{self.value:.2f}x"
         if self.unit == "percent":
             return f"{self.value:.2f}%"
         if self.unit == "count":
