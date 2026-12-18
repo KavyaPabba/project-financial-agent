@@ -32,3 +32,6 @@ data/eval/test_questions_review.md
 
 # Structured database built from the XBRL files (rebuilt with scripts/build_xbrl_db.py)
 data/structured/
+
+# Private handoff notes and move bundle (never pushed)
+_handoff/
