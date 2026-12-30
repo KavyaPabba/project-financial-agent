@@ -15,6 +15,7 @@ The full design and results are in `TECHNICAL_DOCUMENTATION.md`. The first (Leve
 | 3 | Turn the router into a full agent: the model chooses between tools, can call several and combine the results. | Complete (measured worse than the baseline, kept optional) |
 | 4 | Add a financial calculator tool (growth rates, margins, debt to equity, return on equity) so ratios and changes are computed in code, not by the language model. | Complete |
 | 5 | Add a second verifier agent that independently checks the first agent's calculations and citations before the answer is shown. | Complete (rule-based verifier) |
+| API version | The same system through a hosted, OpenAI-compatible API (Groq, gpt-oss-20b), as separate scripts. | Complete |
 
 ## Data
 
@@ -80,9 +81,21 @@ The model-written SQL fallback is correct about two times in three on fresh ques
 
 A Streamlit page (`streamlit run scripts/app.py`) runs the whole system in the browser: example questions, the answer, how it was answered and its sources. Using it exposed a filings question with no year that mixed filings from different years; the router now searches the latest annual filing when no period is named (4 question check, S01 fixed, others unchanged).
 
+## API version
+
+The same system also runs through a hosted, OpenAI-compatible API, as separate scripts that leave the local code unchanged. All three language model jobs (answers from the filings, the SQL fallback and the agent) use gpt-oss-20b through Groq.
+
+| Test | Local | API |
+|---|---|---|
+| Level 1 held-out set (12) | 8 of 12 | 11 of 12 |
+| Level 2 hard set (30) | 27 of 30 | 29 of 30 |
+| Set 3, agent (20) | 13 of 20 | 20 of 20 |
+
+The local hard-set result is from the Level 2 system; the API run used the current system.
+
 ## Status
 
-All five levels are built and evaluated, and a chat interface runs on top. Remaining weaknesses are documented in `TECHNICAL_DOCUMENTATION.md`, section 33: open-ended explanations from the filings are not verified, the agent is slow, and the Level 4 and 5 sets were seen when the rules were written.
+All five levels are built and evaluated, a chat interface runs on top, and the system runs either locally or through a hosted API. Remaining weaknesses are documented in `TECHNICAL_DOCUMENTATION.md`, section 33: open-ended explanations from the filings are not verified, the agent is slow, and the Level 4 and 5 sets were seen when the rules were written.
 
 ## Working principles
 

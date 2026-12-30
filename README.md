@@ -90,6 +90,24 @@ streamlit run scripts/app.py
 
 Number questions work with only the database built (`python3 scripts/build_xbrl_db.py`). Questions about the content of the filings also need Qdrant (`docker compose up -d`) and Ollama running; the sidebar shows which services are up. The tool-calling agent is a switch in the sidebar and is off by default.
 
+## Local and API versions
+
+The system runs fully local (Ollama) or through a hosted, OpenAI-compatible API (Groq, gpt-oss-20b). The API version is a separate set of scripts; retrieval, the database, the calculator and the verifier are shared.
+
+| Test | Local | API |
+|---|---|---|
+| Level 1 held-out set (12 questions) | 8 of 12 | 11 of 12 |
+| Level 2 hard set (30 questions) | 27 of 30 | 29 of 30 |
+| Set 3, agent (20 questions) | 13 of 20 | 20 of 20 |
+
+The local hard-set result is from the Level 2 system; the API run used the current system. Details are in `TECHNICAL_DOCUMENTATION.md`, Part 4.
+
+To run the API version, set `GROQ_API_KEY` in the terminal (`read -s GROQ_API_KEY; export GROQ_API_KEY`), start Qdrant (`docker compose up -d`), then:
+
+```
+streamlit run scripts/api_app.py
+```
+
 ## Stack
 
 | Part | Choice |
@@ -171,6 +189,7 @@ python3 scripts/test_router.py
 python3 scripts/test_calculator.py
 python3 scripts/test_agent.py
 python3 scripts/test_verifier.py
+python3 scripts/test_api_version.py
 ```
 
 ## Repository layout
@@ -178,6 +197,7 @@ python3 scripts/test_verifier.py
 | Path | Contents |
 |---|---|
 | `scripts/app.py` | Chat interface (Streamlit) |
+| `scripts/api_*.py`, `llm_api.py` | API version: model client, switch, evaluation runners and chat interface |
 | `scripts/` | Parsing, chunking, embedding, retrieval, generation, structured data, SQL, router, pipeline, evaluation and test code |
 | `data/filing_manifest.csv` | The 36 filings in scope (CIK, form, period, accession number) |
 | `data/eval/` | Question sets, saved results and grading sheets |

@@ -639,6 +639,7 @@ Four questions is too few to give a rate, and S01 is the question that revealed 
 | `test_agent.py` | 59 | Tools including `calculate`, parsing, grounding, loop, handoff |
 | `test_verifier.py` | 19 | Premise, figure and citation checks, hook in the router |
 | `check_xbrl_db.py` | 17 | Database against known figures |
+| `test_api_version.py` | 38 | API client, model switch, error handling, local scripts unchanged (Part 4) |
 
 None needs Docker or a language model.
 
@@ -666,6 +667,8 @@ python3 scripts/run_level2_eval.py --phase live --agent all --questions data/eva
 | `data/eval/level3_*` | Set 3 questions, baseline and agent results and grading sheets |
 | `data/eval/level4_*` | Rules and agent-with-calculator results and grading sheets |
 | `data/eval/level5_*` | Level 5 questions, results with the verifier off and on, grading sheets |
+| `scripts/llm_api.py`, `api_mode.py`, `api_run_eval.py`, `api_run_level1.py`, `api_app.py`, `test_api_version.py` | API version (Part 4) |
+| `data/eval/api_oss_*` | API version results and grading sheets |
 
 ## 37. Chat interface
 
@@ -673,4 +676,92 @@ python3 scripts/run_level2_eval.py --phase live --agent all --questions data/eva
 
 ## 38. Summary (Levels 1 to 5)
 
-The system answers questions about three companies from 36 filings and the SEC's structured data. Facts and arithmetic come from the database and exact code, descriptive questions come from retrieval over the filings, and a verifier checks premises, single figures and citations. The measured story is a chain of honest comparisons. A model-driven agent was worse than a plain SQL fallback (4 of 16 against 8 of 16). Giving the arithmetic to code lifted the same agent to 13 of 20, and answering with rules and the calculator reaches 19 of 20, though that score is tuned to the set. The verifier raised the false-premise set from 7 of 12 to 10 of 12. A chat interface (Streamlit) puts the whole system in a browser with example questions, a label for how each answer was produced, and its sources. Using it found one more fault, a filings question with no year that mixed filings from different years, which was fixed in the router. What remains weak is open-ended explanation from the filings, where a local 7B model sometimes writes unrelated figures, and that part is reported rather than hidden.
+The system answers questions about three companies from 36 filings and the SEC's structured data. Facts and arithmetic come from the database and exact code, descriptive questions come from retrieval over the filings, and a verifier checks premises, single figures and citations. The measured story is a chain of honest comparisons. A model-driven agent was worse than a plain SQL fallback (4 of 16 against 8 of 16). Giving the arithmetic to code lifted the same agent to 13 of 20, and answering with rules and the calculator reaches 19 of 20, though that score is tuned to the set. The verifier raised the false-premise set from 7 of 12 to 10 of 12. A chat interface (Streamlit) puts the whole system in a browser with example questions, a label for how each answer was produced, and its sources. Using it found one more fault, a filings question with no year that mixed filings from different years, which was fixed in the router. What remains weak is open-ended explanation from the filings, where a local 7B model sometimes writes unrelated figures, and that part is reported rather than hidden. The same system also runs through a hosted API (Part 4): with gpt-oss-20b it passed 11 of 12, 29 of 30 and 20 of 20 on the three repeated evaluations, against 8 of 12, 27 of 30 and 13 of 20 locally.
+
+# Part 4: The API version
+
+## 39. Design
+
+Every language model call in the system can run through a hosted, OpenAI-compatible chat completions API instead of local Ollama. The API version is built as separate scripts. The local scripts are unchanged and remain the reference implementation, so all results in Parts 1 to 3 can be reproduced exactly.
+
+| File | Role |
+|---|---|
+| `scripts/llm_api.py` | API client: converts messages between the Ollama and OpenAI formats (tool calls, call ids, arguments), keeps the first tool call of a response, retries rate limits and server errors after the wait the server asks for, and separates service errors from model errors |
+| `scripts/api_mode.py` | Switches the model calls to the API for the current process only, by replacing `generate.call_ollama`, `agent.call_model` and `ask.preflight` in memory and wrapping `agent.run_agent` |
+| `scripts/api_run_eval.py` | The Level 2 to 5 evaluation runner (`run_level2_eval.py`) with the API models; records the models used with each result |
+| `scripts/api_run_level1.py` | The Level 1 evaluation runner (`run_eval.py`) with the API models |
+| `scripts/api_app.py` | The chat interface (`app.py`) with the API models |
+| `scripts/test_api_version.py` | Offline tests for the client and the switch, including a check that no local script is changed |
+
+Configuration:
+
+| Job | Local version | API version |
+|---|---|---|
+| Answers from the filings | Mistral 7B (Ollama) | gpt-oss-20b (Groq) |
+| SQL fallback and router backup | Llama 3.1 8B (Ollama) | gpt-oss-20b (Groq) |
+| Tool-calling agent | Llama 3.1 8B (Ollama) | gpt-oss-20b (Groq) |
+
+Retrieval (Qdrant, the embedding model and the reranker), the database, the templates, the calculator, the verifier and the router rules are the same in both versions.
+
+The provider and models are set by environment variables: `GROQ_API_KEY` (or `API_KEY`), `API_BASE_URL`, `API_ANSWER_MODEL`, `API_SQL_MODEL`, `API_AGENT_MODEL` and `API_MAX_TOKENS` (default 2,048, which leaves room for the model's reasoning as well as the answer). Any OpenAI-compatible provider works by changing the address, the key and the model names. The key is read from the environment only and is never written to a file.
+
+Error handling distinguishes two cases:
+
+- **Service errors** (rejected key, request limits, network or certificate problems) stop the run. Results saved so far are kept, and the same command continues from the next question. The system never falls back to a local model.
+- **Model errors** (a tool call the provider rejects as malformed or not matching the tool's definition) end the agent's attempt at that question. The router then answers it, exactly as when the local agent does not finish.
+
+## 40. Results
+
+The three evaluations were repeated with the API version and graded with the same strict rules.
+
+| Test | What it measures | Local | API |
+|---|---|---|---|
+| Level 1 held-out set (12) | Answers written from the filings, from identical saved passages | 8 of 12 | 11 of 12 |
+| Level 2 hard set (30) | The whole system, end to end | 27 of 30 | 29 of 30 |
+| Set 3 (20) | The tool-calling agent, with the calculator and verifier | 13 of 20 | 20 of 20 |
+
+The held-out comparison reuses the passages of the local final run (`heldout_results_v3nokw_retrieved.jsonl`), so only the model that writes the answer differs. The local hard-set result is from the Level 2 system; the API run used the current system, with the Level 4 rules, the verifier and the latest-filing default.
+
+How the agent-set passes were reached:
+
+| | Local | API |
+|---|---|---|
+| Answered correctly by the agent | 9 | 11 |
+| Answered by the router after the agent did not finish | 3 | 8 |
+| Answered by the verifier (A20) | 1 | 1 |
+| Total | 13 of 20 | 20 of 20 |
+
+Differences by question:
+
+- Held-out: the API version answered H04, H05 and H09 correctly. Both versions miss H07.
+- Hard set: the API version answered X17 and X27 correctly. Both versions miss X25.
+- Set 3: the API version answered A03, A04, A05, A13, A17, A18 and A19 correctly. A19, a question about a figure the filings do not report, is now declined correctly.
+
+## 41. Observations
+
+- The provider checks every tool call against the tool's definition before it reaches the tool. Locally, a call with wrong arguments reaches the tool, which returns an error the agent can correct on its next step; through the API the call is rejected and the agent's attempt ends. This happened on five agent questions (A01, A12, A13, A14, A15), all of which the router then answered correctly. It explains why the router answered more agent-set questions in the API version.
+- Most hard-set questions (18 of 30) are answered by templates and the calculator, with no model, and give identical answers in both versions. The versions differ only on questions that need a model: answers from the filings, the SQL fallback and the agent.
+- In the chat interface, "What are the main segments of Simon Property Group?" retrieved the right passage (the segments note, which reports one reportable segment combining malls, Premium Outlets, The Mills and international operations), but gpt-oss-20b answered with the refusal sentence instead of explaining that there is one segment.
+- All three question sets were used earlier in the project, so the scores are indicative of the difference between the two versions rather than of performance on new questions.
+
+## 42. Running the API version
+
+```
+read -s GROQ_API_KEY; export GROQ_API_KEY
+docker compose up -d
+python3 scripts/llm_api.py                     # one test question
+streamlit run scripts/api_app.py               # chat interface
+```
+
+Evaluations:
+
+```
+python3 scripts/api_run_level1.py --phase generate --questions data/eval/heldout_questions.json \
+    --retrieved data/eval/heldout_results_v3nokw_retrieved.jsonl --out data/eval/api_oss_heldout_results.jsonl
+python3 scripts/api_run_eval.py --phase live --agent off --verify on \
+    --questions data/eval/level2_hard_questions.json --out data/eval/api_oss_level2_hard_results.jsonl
+python3 scripts/api_run_eval.py --phase live --agent all --verify on \
+    --questions data/eval/level3_questions.json --out data/eval/api_oss_level4_results_agent.jsonl
+```
+
+Grading sheets are made as for the local version (`make_grading_sheet.py` for Level 1, `--sheet` for the others). Results and sheets are in `data/eval/api_oss_*`.
